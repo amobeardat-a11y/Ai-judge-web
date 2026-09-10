@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../AuthContext';
+import { useTheme } from '../ThemeContext';
 import logoImg from '../assets/logo.png';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { theme, setTheme, toggleTheme, isDark } = useTheme();
   const location = useLocation();
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -71,38 +73,71 @@ export default function Navbar() {
           })}
           {user?.is_admin && (
             <li className={`nav-item ${isActive('/admin') ? 'active' : ''}`}>
-              <Link to="/admin/problems" style={{ color: '#00cc66', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ fontSize: '0.85rem' }}>⚙</span> Quản trị
+              <Link to="/admin/problems" style={{ color: '#00cc66', fontWeight: 700 }}>
+                Quản trị
               </Link>
             </li>
           )}
         </ul>
 
-        {/* User links */}
+        {/* User links & Theme Switcher */}
         <div id="user-links">
+          {/* Quick Theme Toggle Button */}
+          <button
+            onClick={toggleTheme}
+            className="btn"
+            style={{
+              padding: '3px 10px',
+              fontSize: '0.78rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+              background: 'var(--bg-button)',
+              border: '1px solid var(--border-primary)',
+              borderRadius: 3,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4
+            }}
+            title={isDark ? 'Chuyển sang giao diện Sáng (Light mode)' : 'Chuyển sang giao diện Tối (Dark mode)'}
+          >
+            {isDark ? 'Light' : 'Dark'}
+          </button>
+
           {/* Settings gear */}
           <div style={{ position: 'relative' }}>
             <button
               onClick={() => setSettingsOpen(v => !v)}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#aaa', fontSize: '1rem', padding: '4px 6px', lineHeight: 1 }}
-              title="Settings"
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: '0.9rem', padding: '4px 6px', lineHeight: 1 }}
+              title="Cài đặt giao diện"
             >
               ⚙
             </button>
             {settingsOpen && (
               <div className="nav-dropdown" style={{ display: 'block', right: 0, left: 'auto', top: '100%' }}>
-                <div style={{ padding: '8px 14px', borderBottom: '1px solid #333' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#888', marginBottom: 6 }}>Theme</div>
+                <div style={{ padding: '8px 14px', borderBottom: '1px solid var(--border-secondary)' }}>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 6 }}>Giao diện</div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn" style={{ padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => setSettingsOpen(false)}>☀ Light</button>
-                    <button className="btn" style={{ padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => setSettingsOpen(false)}>🌙 Dark</button>
+                    <button
+                      className={`btn ${!isDark ? 'btn-primary' : ''}`}
+                      style={{ padding: '3px 10px', fontSize: '0.75rem' }}
+                      onClick={() => { setTheme('light'); setSettingsOpen(false); }}
+                    >
+                      Sáng (Light)
+                    </button>
+                    <button
+                      className={`btn ${isDark ? 'btn-primary' : ''}`}
+                      style={{ padding: '3px 10px', fontSize: '0.75rem' }}
+                      onClick={() => { setTheme('dark'); setSettingsOpen(false); }}
+                    >
+                      Tối (Dark)
+                    </button>
                   </div>
                 </div>
                 <div style={{ padding: '8px 14px' }}>
-                  <div style={{ fontSize: '0.75rem', color: '#888', marginBottom: 6 }}>Language</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 6 }}>Ngôn ngữ</div>
                   <div style={{ display: 'flex', gap: 6 }}>
-                    <button className="btn" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>VI</button>
-                    <button className="btn btn-primary" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>EN</button>
+                    <button className="btn btn-primary" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>VI</button>
+                    <button className="btn" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>EN</button>
                   </div>
                 </div>
               </div>
@@ -122,10 +157,10 @@ export default function Navbar() {
               {userMenuOpen && (
                 <div className="nav-dropdown" style={{ display: 'block', right: 0, left: 'auto', top: '100%', minWidth: 160 }}>
                   <Link to="/submissions?mine=1" onClick={() => setUserMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    📁 Bài nộp của tôi
+                    Bài nộp của tôi
                   </Link>
-                  <Link to="/admin" onClick={() => setUserMenuOpen(false)} style={{ display: user.is_admin ? undefined : 'none' }}>
-                    ⚙ Quản trị
+                  <Link to="/admin/problems" onClick={() => setUserMenuOpen(false)} style={{ display: user.is_admin ? undefined : 'none' }}>
+                    Quản trị hệ thống
                   </Link>
                   <a href="#" onClick={(e) => { e.preventDefault(); logout(); setUserMenuOpen(false); }} style={{ color: '#ff6666' }}>
                     Đăng xuất

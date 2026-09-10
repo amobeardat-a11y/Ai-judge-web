@@ -170,7 +170,7 @@ export default function AdminUsersPage() {
             marginBottom: -2
           }}
         >
-          📝 Quản trị Bài tập & Datasets
+          Quản trị Bài tập & Datasets
         </Link>
         <Link
           to="/admin/users"
@@ -187,7 +187,21 @@ export default function AdminUsersPage() {
             borderTopRightRadius: 4
           }}
         >
-          👥 Quản lý Người dùng & Cấp tài khoản
+          Quản lý Người dùng & Cấp tài khoản
+        </Link>
+        <Link
+          to="/admin/contests"
+          style={{
+            padding: '8px 18px',
+            fontSize: '0.92rem',
+            fontWeight: 600,
+            textDecoration: 'none',
+            color: 'var(--text-secondary)',
+            borderBottom: '2px solid transparent',
+            marginBottom: -2
+          }}
+        >
+          Quản trị Kỳ thi (Contests)
         </Link>
       </div>
 
@@ -201,8 +215,8 @@ export default function AdminUsersPage() {
         gap: 12
       }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>👥</span> Quản Lý Tài Khoản & Cấp Phát Thí Sinh
+          <h1 style={{ fontSize: '1.4rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+            Quản Lý Tài Khoản & Cấp Phát Thí Sinh
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Tự động sinh tài khoản hàng loạt (Username/Password), đặt thời hạn sử dụng và xuất file Excel.
@@ -215,7 +229,7 @@ export default function AdminUsersPage() {
             style={{ padding: '8px 16px', fontWeight: 600, fontSize: '0.88rem', background: '#00cc66', borderColor: '#00cc66' }}
             onClick={() => { setGeneratedList(null); setIsGenModalOpen(true); }}
           >
-            ⚡ Tạo tài khoản hàng loạt
+            + Tạo tài khoản hàng loạt
           </button>
           <button
             className="btn"
@@ -223,7 +237,7 @@ export default function AdminUsersPage() {
             onClick={() => handleExportExcel()}
             title="Xuất danh sách tất cả tài khoản ra Excel"
           >
-            📥 Xuất Excel (.xlsx)
+            Xuất Excel (.xlsx)
           </button>
           {expiredCount > 0 && (
             <button
@@ -231,7 +245,7 @@ export default function AdminUsersPage() {
               style={{ padding: '8px 14px', fontSize: '0.88rem', color: '#ff4444', borderColor: '#ff4444' }}
               onClick={() => setIsCleanupOpen(true)}
             >
-              🧹 Dọn dẹp {expiredCount} tài khoản quá hạn
+              Dọn dẹp {expiredCount} tài khoản quá hạn
             </button>
           )}
         </div>
@@ -389,7 +403,7 @@ export default function AdminUsersPage() {
                             color: '#5b9bd5',
                             fontWeight: 600
                           }}>
-                            ∞ Vĩnh viễn
+                            Vĩnh viễn
                           </span>
                         ) : u.is_expired ? (
                           <div>
@@ -401,7 +415,7 @@ export default function AdminUsersPage() {
                               color: '#ff4444',
                               fontWeight: 600
                             }}>
-                              ✕ Đã hết hạn
+                              Đã hết hạn
                             </span>
                             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 2 }}>
                               {formatDate(u.expires_at)}
@@ -417,7 +431,7 @@ export default function AdminUsersPage() {
                               color: '#00cc66',
                               fontWeight: 600
                             }}>
-                              ✓ Còn {daysLeft} ngày
+                              Còn {daysLeft} ngày
                             </span>
                             <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 2 }}>
                               Hết hạn: {formatDate(u.expires_at)}
@@ -481,7 +495,7 @@ export default function AdminUsersPage() {
             }}>
               <div>
                 <h2 style={{ margin: 0, fontSize: '1.1rem', color: 'var(--text-primary)' }}>
-                  ⚡ Tự Động Sinh Tài Khoản Hàng Loạt
+                  Tự Động Sinh Tài Khoản Hàng Loạt
                 </h2>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
                   Sinh tự động danh sách username, mật khẩu ngẫu nhiên an toàn và thiết lập thời hạn sử dụng.
@@ -633,7 +647,7 @@ export default function AdminUsersPage() {
                     fontSize: '0.82rem',
                     color: '#5b9bd5'
                   }}>
-                    ℹ Mật khẩu sẽ được sinh ngẫu nhiên 8 ký tự an toàn. Sau khi tạo, bạn có thể tải ngay file Excel (.xlsx) để phát cho thí sinh.
+                    Lưu ý: Mật khẩu sẽ được sinh ngẫu nhiên 8 ký tự an toàn. Sau khi tạo, bạn có thể tải ngay file Excel (.xlsx) để phát cho thí sinh.
                   </div>
                 </div>
               ) : (
@@ -650,7 +664,7 @@ export default function AdminUsersPage() {
                     alignItems: 'center'
                   }}>
                     <div>
-                      <h4 style={{ margin: '0 0 4px', color: '#00cc66' }}>✓ Đã tạo thành công {generatedList.length} tài khoản!</h4>
+                      <h4 style={{ margin: '0 0 4px', color: '#00cc66' }}>Đã tạo thành công {generatedList.length} tài khoản!</h4>
                       <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                         Thời hạn sử dụng: {generatedList[0]?.expires_at || 'Vĩnh viễn'}
                       </div>
@@ -660,7 +674,7 @@ export default function AdminUsersPage() {
                       style={{ background: '#00cc66', borderColor: '#00cc66', fontWeight: 700 }}
                       onClick={() => handleExportExcel(generatedList)}
                     >
-                      📥 Tải file Excel (.xlsx) ngay
+                      Tải file Excel (.xlsx)
                     </button>
                   </div>
 
@@ -714,7 +728,7 @@ export default function AdminUsersPage() {
                     onClick={handleBatchGenerate}
                     disabled={generating}
                   >
-                    {generating ? 'Đang tạo tài khoản...' : '🚀 Bắt đầu tạo tài khoản'}
+                    {generating ? 'Đang tạo tài khoản...' : 'Bắt đầu tạo tài khoản'}
                   </button>
                 </>
               ) : (

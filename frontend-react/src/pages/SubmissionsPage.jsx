@@ -150,7 +150,7 @@ export default function SubmissionsPage() {
       <div style={{ marginBottom: 16 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
           <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span>{isMine ? '📁 Bài nộp của tôi' : '📋 Tất cả bài nộp'}</span>
+            <span>{isMine ? 'Bài nộp của tôi' : 'Tất cả bài nộp'}</span>
             <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 500 }}>
               ({total} bài nộp)
             </span>
@@ -162,12 +162,12 @@ export default function SubmissionsPage() {
           <ul>
             <li className={`tab ${!isMine ? 'active' : ''}`}>
               <a href="#" onClick={(e) => { e.preventDefault(); setTab(false); }}>
-                🌐 Tất cả bài nộp
+                Tất cả bài nộp
               </a>
             </li>
             <li className={`tab ${isMine ? 'active' : ''}`}>
               <a href="#" onClick={(e) => { e.preventDefault(); setTab(true); }}>
-                👤 Bài nộp của tôi {user && <span style={{ marginLeft: 4, background: '#00cc6633', color: '#00cc66', padding: '1px 6px', borderRadius: 10, fontSize: '0.72rem' }}>Online</span>}
+                Bài nộp của tôi {user && <span style={{ marginLeft: 4, background: '#00cc6633', color: '#00cc66', padding: '1px 6px', borderRadius: 10, fontSize: '0.72rem' }}>Online</span>}
               </a>
             </li>
           </ul>
@@ -187,7 +187,7 @@ export default function SubmissionsPage() {
               fontSize: '0.88rem',
               color: 'var(--text-secondary)'
             }}>
-              💡 Bạn cần <Link to="/login" style={{ color: '#5b9bd5', fontWeight: 600 }}>đăng nhập</Link> để xem lịch sử nộp bài và tải về các file dự đoán của bạn.
+              Bạn cần <Link to="/login" style={{ color: '#5b9bd5', fontWeight: 600 }}>đăng nhập</Link> để xem lịch sử nộp bài và tải về các file dự đoán của bạn.
             </div>
           )}
 
@@ -235,10 +235,10 @@ export default function SubmissionsPage() {
                 }}
               >
                 <option value="">Tất cả mức điểm</option>
-                <option value="high">🟢 Cao (≥ 80%)</option>
-                <option value="medium">🟡 Vừa (50% - 80%)</option>
-                <option value="low">🔴 Thấp (&lt; 50%)</option>
-                <option value="error">⚠️ Bị lỗi</option>
+                <option value="high">Cao (≥ 80%)</option>
+                <option value="medium">Vừa (50% - 80%)</option>
+                <option value="low">Thấp (&lt; 50%)</option>
+                <option value="error">Bị lỗi</option>
               </select>
 
               {/* Filter by Username (only in 'all' view) */}
@@ -335,7 +335,7 @@ export default function SubmissionsPage() {
                             Thí sinh: <strong style={{ color: '#5b9bd5' }}>{sub.username || `User #${sub.user_id}`}</strong>
                           </span>
                           <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                            🕒 {formatDate(sub.created_at)} ({timeAgo(sub.created_at)})
+                            {formatDate(sub.created_at)} ({timeAgo(sub.created_at)})
                           </span>
                         </div>
                       </div>
@@ -355,18 +355,18 @@ export default function SubmissionsPage() {
                               onClick={() => openPreview(sub)}
                               className="btn"
                               title="Xem trước nội dung dự đoán"
-                              style={{ padding: '3px 8px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: 4 }}
+                              style={{ padding: '3px 8px', fontSize: '0.75rem' }}
                             >
-                              👁 Xem
+                              Xem
                             </button>
                             <a
                               href={downloadUrl}
                               download
                               className="btn btn-primary"
                               title="Tải về file CSV kết quả bài nộp"
-                              style={{ padding: '3px 9px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: 4, textDecoration: 'none' }}
+                              style={{ padding: '3px 9px', fontSize: '0.75rem', textDecoration: 'none' }}
                             >
-                              📥 Tải CSV
+                              Tải CSV
                             </a>
                           </>
                         ) : (
@@ -420,7 +420,7 @@ export default function SubmissionsPage() {
                   className={`btn ${isMine ? 'btn-primary' : ''}`}
                   style={{ width: '100%', padding: '6px 10px', fontSize: '0.82rem', textAlign: 'center' }}
                 >
-                  {isMine ? '← Xem tất cả bài nộp' : '📁 Lọc bài nộp của tôi'}
+                  {isMine ? '← Xem tất cả bài nộp' : 'Lọc bài nộp của tôi'}
                 </button>
               </div>
             </div>
@@ -430,9 +430,9 @@ export default function SubmissionsPage() {
             <h3>Phân bố mức điểm trang này</h3>
             <div className="sidebox-content">
               {[
-                { label: '🟢 Cao (≥ 80%)', value: highCount, color: '#00cc66' },
-                { label: '🟡 Vừa (50% - 80%)', value: medCount, color: '#ffaa00' },
-                { label: '🔴 Thấp (< 50%)', value: lowCount, color: '#ff4444' },
+                { label: 'Cao (≥ 80%)', value: highCount, color: '#00cc66' },
+                { label: 'Vừa (50% - 80%)', value: medCount, color: '#ffaa00' },
+                { label: 'Thấp (< 50%)', value: lowCount, color: '#ff4444' },
               ].map(s => (
                 <div key={s.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--border-secondary)', fontSize: '0.85rem' }}>
                   <span style={{ color: s.color, fontWeight: 600 }}>{s.label}</span>
@@ -470,15 +470,15 @@ export default function SubmissionsPage() {
           padding: 16
         }}>
           <div style={{
-            background: 'var(--bg-primary, #1e1e1e)',
-            border: '1px solid var(--border-primary, #444)',
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-primary)',
             borderRadius: 6,
             width: '100%',
             maxWidth: 620,
             maxHeight: '85vh',
             display: 'flex',
             flexDirection: 'column',
-            boxShadow: '0 12px 36px rgba(0,0,0,0.6)'
+            boxShadow: '0 12px 36px var(--shadow-dropdown)'
           }}>
             {/* Modal Header */}
             <div style={{
@@ -490,7 +490,7 @@ export default function SubmissionsPage() {
             }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                  📄 Chi tiết bài nộp #{previewSub.id} ({previewSub.problem_code})
+                  Chi tiết bài nộp #{previewSub.id} ({previewSub.problem_code})
                 </h3>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
                   Mô tả: {previewSub.description || 'Không có mô tả'} • Điểm: {formatScore(previewSub.public_score, previewSub.metric)}
@@ -520,7 +520,7 @@ export default function SubmissionsPage() {
                     <span>Hiển thị 30 dòng đầu tiên</span>
                   </div>
                   <pre style={{
-                    background: '#141414',
+                    background: 'var(--bg-code, #141414)',
                     border: '1px solid var(--border-primary)',
                     borderRadius: 4,
                     padding: '10px 12px',
@@ -570,7 +570,7 @@ export default function SubmissionsPage() {
                 className="btn btn-primary"
                 style={{ padding: '6px 14px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
               >
-                📥 Tải trọn bộ file CSV
+                Tải file CSV
               </a>
             </div>
           </div>

@@ -62,7 +62,7 @@ function RichMarkdown({ content }) {
         elements.push(
           <div key={`code-${i}`} style={{
             margin: '12px 0',
-            background: '#141414',
+            background: 'var(--bg-code, #141414)',
             border: '1px solid var(--border-primary)',
             borderRadius: 4,
             overflow: 'hidden'
@@ -72,7 +72,7 @@ function RichMarkdown({ content }) {
               justifyContent: 'space-between',
               alignItems: 'center',
               padding: '4px 10px',
-              background: '#1a1a1a',
+              background: 'var(--bg-table-header)',
               borderBottom: '1px solid var(--border-secondary)',
               fontSize: '0.75rem',
               color: 'var(--text-muted)'
@@ -219,25 +219,65 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
 
       {/* 3. Download Datasets Box */}
       <div className="sidebox">
-        <h3>Tập dữ liệu</h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: 8 }}>
+          <h3>Tập dữ liệu</h3>
+          {problem.is_external_dataset && (
+            <span style={{
+              fontSize: '0.68rem',
+              padding: '2px 6px',
+              borderRadius: 3,
+              background: 'rgba(91, 155, 213, 0.15)',
+              color: '#5b9bd5',
+              border: '1px solid rgba(91, 155, 213, 0.35)',
+              fontWeight: 600
+            }}>
+              Dataset lớn (Link ngoài)
+            </span>
+          )}
+        </div>
         <div className="sidebox-content" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}>
           {user ? (
             <>
+              {problem.is_external_dataset && (
+                <div style={{
+                  fontSize: '0.76rem',
+                  color: 'var(--text-muted)',
+                  background: 'rgba(91, 155, 213, 0.06)',
+                  padding: '6px 8px',
+                  borderRadius: 4,
+                  border: '1px solid rgba(91, 155, 213, 0.2)',
+                  lineHeight: 1.4
+                }}>
+                  Bộ dữ liệu lớn được lưu trữ trên Cloud/Drive. Bấm nút dưới đây để chuyển hướng tới trang tải về:
+                </div>
+              )}
               <a
-                href={`${API.base}/api/problems/${code}/download/train`}
+                href={problem.train_url || `${API.base}/api/problems/${code}/download/train`}
+                target={problem.train_url ? "_blank" : undefined}
+                rel={problem.train_url ? "noopener noreferrer" : undefined}
                 className="btn btn-primary"
                 style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem' }}
-                download
+                download={!problem.train_url}
               >
-                Tải train.csv (có nhãn)
+                {problem.is_external_dataset ? 'Tải tập Huấn luyện (Train) ↗' : 'Tải train.csv (có nhãn)'}
               </a>
               <a
-                href={`${API.base}/api/problems/${code}/download/test`}
+                href={problem.test_url || `${API.base}/api/problems/${code}/download/test`}
+                target={problem.test_url ? "_blank" : undefined}
+                rel={problem.test_url ? "noopener noreferrer" : undefined}
                 className="btn"
                 style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem' }}
+                download={!problem.test_url}
+              >
+                {problem.is_external_dataset ? 'Tải tập Kiểm thử (Test) ↗' : 'Tải X_test.csv (không nhãn)'}
+              </a>
+              <a
+                href={`${API.base}/api/problems/${code}/download/sample`}
+                className="btn"
+                style={{ textAlign: 'center', padding: '5px 10px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}
                 download
               >
-                Tải X_test.csv (không nhãn)
+                Tải sample_submission.csv
               </a>
             </>
           ) : (
@@ -303,7 +343,7 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
               </div>
 
               {/* Visual preview */}
-              <div style={{ background: '#141414', border: '1px solid var(--border-secondary)', borderRadius: 4, padding: '8px 10px', fontFamily: 'monospace', fontSize: '0.78rem', color: '#dcdcdc', lineHeight: 1.7 }}>
+              <div style={{ background: 'var(--bg-code, #141414)', border: '1px solid var(--border-secondary)', borderRadius: 4, padding: '8px 10px', fontFamily: 'monospace', fontSize: '0.78rem', color: '#dcdcdc', lineHeight: 1.7 }}>
                 <span style={{ color: '#00cc66', fontWeight: 700 }}>{targetCol}</span>{'\n'}
                 {isRegression ? (
                   <>24.5{'\n'}18.2{'\n'}33.0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
@@ -387,14 +427,83 @@ function KaggleDataExplorer({ problem, meta, user }) {
 
   const isTrain = selectedFile.includes('train');
   const isTest = selectedFile.includes('test') || selectedFile.includes('X_test');
+  const isSample = selectedFile.includes('sample');
   const downloadUrl = isTrain
-    ? `${API.base}/api/problems/${code}/download/train`
+    ? (problem?.train_url || `${API.base}/api/problems/${code}/download/train`)
     : isTest
-    ? `${API.base}/api/problems/${code}/download/test`
+    ? (problem?.test_url || `${API.base}/api/problems/${code}/download/test`)
+    : isSample
+    ? `${API.base}/api/problems/${code}/download/sample`
     : null;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      {/* External Dataset Notice Banner if problem uses external large dataset */}
+      {problem?.is_external_dataset && (
+        <div style={{
+          padding: '16px 18px',
+          borderRadius: 4,
+          background: 'rgba(91, 155, 213, 0.08)',
+          border: '1px solid rgba(91, 155, 213, 0.35)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 10
+        }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{
+                background: '#5b9bd5',
+                color: '#fff',
+                padding: '2px 8px',
+                borderRadius: 3,
+                fontSize: '0.75rem',
+                fontWeight: 700
+              }}>
+                LARGE DATASET
+              </span>
+              <strong style={{ fontSize: '0.95rem', color: 'var(--text-primary)' }}>Bộ dữ liệu lưu trữ đám mây ngoài</strong>
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              Google Drive / Cloudflare R2 / Hugging Face / S3
+            </div>
+          </div>
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Bài toán này sử dụng tập dữ liệu quy mô lớn. Thí sinh tải dữ liệu theo 2 liên kết bên dưới, giải nén và huấn luyện mô hình (trên GPU cá nhân hoặc Google Colab / Kaggle). Sau khi huấn luyện, xuất file dự đoán <code>predictions.csv</code> khớp số dòng với tập kiểm thử và nộp bài.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 4 }}>
+            {problem.train_url && (
+              <a
+                href={problem.train_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-primary"
+                style={{ padding: '7px 16px', fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                Mở link tải tập Huấn luyện (Train) ↗
+              </a>
+            )}
+            {problem.test_url && (
+              <a
+                href={problem.test_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn"
+                style={{ padding: '7px 16px', fontSize: '0.82rem', fontWeight: 600 }}
+              >
+                Mở link tải tập Kiểm thử (Test) ↗
+              </a>
+            )}
+            <a
+              href={`${API.base}/api/problems/${code}/download/sample`}
+              className="btn"
+              style={{ padding: '7px 14px', fontSize: '0.82rem' }}
+              download
+            >
+              Tải file mẫu sample_submission.csv
+            </a>
+          </div>
+        </div>
+      )}
       
       {/* 1. Kaggle File Selector Bar */}
       <div style={{
@@ -424,22 +533,22 @@ function KaggleDataExplorer({ problem, meta, user }) {
                   gap: 8,
                   padding: '5px 12px',
                   borderRadius: 4,
-                  border: active ? '1px solid #5b9bd5' : '1px solid var(--border-secondary)',
-                  background: active ? 'rgba(91, 155, 213, 0.18)' : '#1c1c1c',
-                  color: active ? '#fff' : 'var(--text-secondary)',
+                  border: active ? '1px solid #5b9bd5' : '1px solid var(--border-primary)',
+                  background: active ? 'rgba(91, 155, 213, 0.18)' : 'var(--bg-secondary)',
+                  color: active ? '#5b9bd5' : 'var(--text-secondary)',
                   cursor: 'pointer',
                   fontWeight: active ? 700 : 500,
                   fontSize: '0.84rem',
                   transition: 'all 0.15s ease'
                 }}
               >
-                <span style={{ fontFamily: 'monospace' }}>📄 {f.name}</span>
+                <span style={{ fontFamily: 'monospace' }}>{f.name}</span>
                 <span style={{
                   fontSize: '0.72rem',
                   padding: '1px 5px',
                   borderRadius: 3,
-                  background: active ? '#5b9bd5' : '#2b2b2b',
-                  color: active ? '#111' : 'var(--text-muted)',
+                  background: active ? '#5b9bd5' : 'var(--bg-button)',
+                  color: active ? '#fff' : 'var(--text-muted)',
                   fontWeight: 600
                 }}>
                   {f.rows} rows
@@ -459,7 +568,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
                 style={{ padding: '5px 14px', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}
                 download
               >
-                <span>⬇</span> Tải {selectedFile} ({currentFileMeta.size})
+                Tải {selectedFile} ({currentFileMeta.size})
               </a>
             ) : (
               <Link to="/login" style={{ fontSize: '0.82rem', color: '#5b9bd5', fontWeight: 600 }}>
@@ -478,8 +587,8 @@ function KaggleDataExplorer({ problem, meta, user }) {
         justifyContent: 'space-between',
         alignItems: 'center',
         padding: '10px 14px',
-        background: '#16191f',
-        border: '1px solid #242c38',
+        background: 'var(--bg-table-header)',
+        border: '1px solid var(--border-primary)',
         borderRadius: 4,
         fontSize: '0.85rem'
       }}>
@@ -510,14 +619,14 @@ function KaggleDataExplorer({ problem, meta, user }) {
               padding: '4px 10px',
               fontSize: '0.78rem',
               borderRadius: 3,
-              border: 'none',
-              background: viewMode === 'table' ? '#5b9bd5' : '#222',
-              color: viewMode === 'table' ? '#111' : 'var(--text-secondary)',
+              border: '1px solid var(--border-primary)',
+              background: viewMode === 'table' ? '#5b9bd5' : 'var(--bg-button)',
+              color: viewMode === 'table' ? '#fff' : 'var(--text-secondary)',
               fontWeight: 600,
               cursor: 'pointer'
             }}
           >
-            📊 Xem bảng (Table)
+            Dạng bảng (Table)
           </button>
           <button
             type="button"
@@ -526,14 +635,14 @@ function KaggleDataExplorer({ problem, meta, user }) {
               padding: '4px 10px',
               fontSize: '0.78rem',
               borderRadius: 3,
-              border: 'none',
-              background: viewMode === 'columns' ? '#5b9bd5' : '#222',
-              color: viewMode === 'columns' ? '#111' : 'var(--text-secondary)',
+              border: '1px solid var(--border-primary)',
+              background: viewMode === 'columns' ? '#5b9bd5' : 'var(--bg-button)',
+              color: viewMode === 'columns' ? '#fff' : 'var(--text-secondary)',
               fontWeight: 600,
               cursor: 'pointer'
             }}
           >
-            📋 Chi tiết cột (Columns)
+            Chi tiết cột (Columns)
           </button>
         </div>
       </div>
@@ -544,7 +653,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
           border: '1px solid var(--border-primary)',
           borderRadius: 4,
           overflow: 'hidden',
-          background: '#0d1117'
+          background: 'var(--bg-secondary)'
         }}>
           <div style={{ overflowX: 'auto', maxHeight: 420 }}>
             <table style={{
@@ -555,14 +664,14 @@ function KaggleDataExplorer({ problem, meta, user }) {
             }}>
               {/* Header */}
               <thead>
-                <tr style={{ background: '#161b22', borderBottom: '2px solid #30363d' }}>
+                <tr style={{ background: 'var(--bg-table-header)', borderBottom: '2px solid var(--border-primary)' }}>
                   {/* Row Index Column Header */}
                   <th style={{
                     padding: '8px 10px',
                     width: 45,
                     textAlign: 'center',
-                    color: '#8b949e',
-                    borderRight: '1px solid #30363d',
+                    color: 'var(--text-muted)',
+                    borderRight: '1px solid var(--border-secondary)',
                     fontFamily: 'monospace',
                     fontSize: '0.75rem'
                   }}>
@@ -580,7 +689,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
                         style={{
                           padding: '8px 12px',
                           textAlign: 'left',
-                          borderRight: '1px solid #30363d',
+                          borderRight: '1px solid var(--border-secondary)',
                           background: isTarget ? 'rgba(0, 204, 102, 0.12)' : 'inherit',
                           whiteSpace: 'nowrap'
                         }}
@@ -589,7 +698,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
                           <span style={{
                             fontFamily: 'monospace',
                             fontWeight: 700,
-                            color: isTarget ? '#00cc66' : '#c9d1d9',
+                            color: isTarget ? '#00cc66' : 'var(--text-primary)',
                             fontSize: '0.85rem'
                           }}>
                             {col}
@@ -600,7 +709,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
                               padding: '1px 5px',
                               borderRadius: 3,
                               background: '#00cc66',
-                              color: '#0d1117',
+                              color: '#fff',
                               fontWeight: 800,
                               textTransform: 'uppercase'
                             }}>
@@ -611,7 +720,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
                         <div style={{
                           fontFamily: 'monospace',
                           fontSize: '0.72rem',
-                          color: isTarget ? '#00cc66aa' : '#8b949e',
+                          color: isTarget ? '#00cc66aa' : 'var(--text-muted)',
                           fontWeight: 500
                         }}>
                           {dtype}
@@ -628,8 +737,8 @@ function KaggleDataExplorer({ problem, meta, user }) {
                   <tr
                     key={rIdx}
                     style={{
-                      background: rIdx % 2 === 0 ? '#0d1117' : '#12161f',
-                      borderBottom: '1px solid #21262d',
+                      background: rIdx % 2 === 0 ? 'var(--bg-table-row)' : 'var(--bg-table-row-alt)',
+                      borderBottom: '1px solid var(--border-secondary)',
                       transition: 'background 0.1s ease'
                     }}
                   >
@@ -637,8 +746,8 @@ function KaggleDataExplorer({ problem, meta, user }) {
                     <td style={{
                       padding: '7px 10px',
                       textAlign: 'center',
-                      color: '#6e7681',
-                      borderRight: '1px solid #21262d',
+                      color: 'var(--text-muted)',
+                      borderRight: '1px solid var(--border-secondary)',
                       fontFamily: 'monospace',
                       fontSize: '0.75rem',
                       fontWeight: 600
@@ -658,9 +767,9 @@ function KaggleDataExplorer({ problem, meta, user }) {
                           key={col}
                           style={{
                             padding: '7px 12px',
-                            borderRight: '1px solid #21262d',
+                            borderRight: '1px solid var(--border-secondary)',
                             fontFamily: typeof val === 'number' || !isNaN(Number(val)) ? 'monospace' : 'inherit',
-                            color: isTarget ? '#00cc66' : isNull ? '#ffaa00' : '#e6edf3',
+                            color: isTarget ? '#00cc66' : isNull ? '#ffaa00' : 'var(--text-primary)',
                             fontWeight: isTarget ? 700 : 400,
                             whiteSpace: 'nowrap'
                           }}
@@ -685,10 +794,10 @@ function KaggleDataExplorer({ problem, meta, user }) {
             justifyContent: 'space-between',
             alignItems: 'center',
             padding: '8px 14px',
-            background: '#161b22',
-            borderTop: '1px solid #30363d',
+            background: 'var(--bg-table-header)',
+            borderTop: '1px solid var(--border-primary)',
             fontSize: '0.78rem',
-            color: '#8b949e'
+            color: 'var(--text-muted)'
           }}>
             <span>Hiển thị <strong>5</strong> dòng đầu tiên của tập dữ liệu (Tổng: {currentFileMeta.rows} dòng)</span>
             <span>Cuộn ngang để xem tất cả {columns.length} cột ➔</span>
@@ -731,7 +840,7 @@ function KaggleDataExplorer({ problem, meta, user }) {
                         color: isTarget ? '#00cc66' : '#5b9bd5',
                         fontWeight: 600
                       }}>
-                        {isTarget ? '🎯 Target' : 'Feature'}
+                        {isTarget ? 'Target' : 'Feature'}
                       </span>
                     </td>
                     <td style={{ color: 'var(--text-primary)' }}>{item.desc}</td>
@@ -840,7 +949,7 @@ export default function ProblemPage() {
   const meta = PROBLEM_METADATA[code] || PROBLEM_METADATA['AI-001'];
 
   useEffect(() => {
-    API.getProblem(code).then(setProblem).catch(() => {
+    API.getProblem(code, contestId).then(setProblem).catch(() => {
       setProblem(null);
     });
     if (user && token) {
@@ -848,7 +957,7 @@ export default function ProblemPage() {
         setMySubmissions([]);
       });
     }
-  }, [code, user, token]);
+  }, [code, user, token, contestId]);
 
   useEffect(() => {
     if (contestId) {
@@ -1078,11 +1187,6 @@ export default function ProblemPage() {
                           borderRadius: '50%',
                           animation: 'spin 1.4s linear infinite reverse'
                         }} />
-                        <div style={{
-                          position: 'absolute', inset: 0,
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          fontSize: '1.5rem'
-                        }}><span style={{ fontSize: '1.4rem', opacity: 0.6 }}>⚙</span></div>
                       </div>
 
                       {/* Title */}
@@ -1312,7 +1416,7 @@ export default function ProblemPage() {
                                     title="Xem trước nội dung dự đoán"
                                     style={{ padding: '2px 8px', fontSize: '0.75rem' }}
                                   >
-                                    👁 Xem
+                                    Xem
                                   </button>
                                   <a
                                     href={downloadUrl}
@@ -1321,7 +1425,7 @@ export default function ProblemPage() {
                                     title="Tải về file CSV kết quả bài nộp"
                                     style={{ padding: '2px 8px', fontSize: '0.75rem', textDecoration: 'none' }}
                                   >
-                                    📥 Tải
+                                    Tải CSV
                                   </a>
                                 </div>
                               </td>
@@ -1355,15 +1459,15 @@ export default function ProblemPage() {
           padding: 16
         }}>
           <div style={{
-            background: 'var(--bg-primary, #1e1e1e)',
-            border: '1px solid var(--border-primary, #444)',
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-primary)',
             borderRadius: 6,
             width: '100%',
             maxWidth: 620,
             maxHeight: '85vh',
             display: 'flex',
             flexDirection: 'column',
-            boxShadow: '0 12px 36px rgba(0,0,0,0.6)'
+            boxShadow: '0 12px 36px var(--shadow-dropdown)'
           }}>
             <div style={{
               padding: '12px 16px',
@@ -1374,7 +1478,7 @@ export default function ProblemPage() {
             }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>
-                  📄 Chi tiết bài nộp #{previewSub.id} ({problem?.code})
+                  Chi tiết bài nộp #{previewSub.id} ({problem?.code})
                 </h3>
                 <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
                   Mô tả: {previewSub.description || 'Không có mô tả'} • Điểm: {formatScore(previewSub.public_score, problem?.metric)}
@@ -1403,7 +1507,7 @@ export default function ProblemPage() {
                     <span>Hiển thị 30 dòng đầu tiên</span>
                   </div>
                   <pre style={{
-                    background: '#141414',
+                    background: 'var(--bg-code, #141414)',
                     border: '1px solid var(--border-primary)',
                     borderRadius: 4,
                     padding: '10px 12px',
@@ -1452,7 +1556,7 @@ export default function ProblemPage() {
                 className="btn btn-primary"
                 style={{ padding: '6px 14px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
               >
-                📥 Tải trọn bộ file CSV
+                Tải file CSV
               </a>
             </div>
           </div>

@@ -1,0 +1,4 @@
+Problem: BIGDATA-01 - Du doan anh ve tinh da pho (Large Dataset)
+Train Dataset URL: https://drive.google.com/file/d/1ExampleDriveTrainId/view
+Test Dataset URL: https://huggingface.co/datasets/example/test_features.csv
+Created At: 2026-09-10T16:59:38.049271

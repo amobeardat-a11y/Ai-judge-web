@@ -74,7 +74,7 @@ export function LoginPage() {
                 border: '1px dashed var(--border-secondary)',
                 lineHeight: 1.5
               }}>
-                🔒 Tài khoản tham gia do <strong>Ban tổ chức</strong> cấp phát. Nếu bạn chưa có tài khoản, vui lòng liên hệ Quản trị viên.
+                Lưu ý: Tài khoản tham gia do <strong>Ban tổ chức</strong> cấp phát. Nếu bạn chưa có tài khoản, vui lòng liên hệ Quản trị viên.
               </div>
             </form>
           </div>
@@ -89,7 +89,6 @@ export function RegisterPage() {
     <div id="page-container" style={{ display: 'flex', justifyContent: 'center', alignItems: 'flex-start', paddingTop: 50 }}>
       <div style={{ width: '100%', maxWidth: 440 }}>
         <div className="sidebox" style={{ textAlign: 'center', padding: '30px 24px' }}>
-          <div style={{ fontSize: '2.5rem', marginBottom: 12 }}>🔒</div>
           <h3 style={{ margin: '0 0 10px', color: 'var(--text-primary)', fontSize: '1.2rem' }}>
             Cổng đăng ký tạm đóng
           </h3>

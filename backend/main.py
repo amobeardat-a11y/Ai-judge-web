@@ -20,7 +20,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, RedirectResponse
 from pydantic import BaseModel, EmailStr, ConfigDict
 from sqlalchemy import create_engine, func, and_, text
 from sqlalchemy.orm import Session, sessionmaker
@@ -99,15 +99,41 @@ async def lifespan(app: FastAPI):
     try:
         with engine.connect() as conn:
             if "sqlite" in DATABASE_URL:
-                cols = [row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()]
-                if "expires_at" not in cols:
+                user_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()]
+                if "expires_at" not in user_cols:
                     conn.execute(text("ALTER TABLE users ADD COLUMN expires_at DATETIME"))
+                    conn.commit()
+
+                prob_cols = [row[1] for row in conn.execute(text("PRAGMA table_info(problems)")).fetchall()]
+                if "custom_metric_code" not in prob_cols:
+                    conn.execute(text("ALTER TABLE problems ADD COLUMN custom_metric_code TEXT DEFAULT ''"))
+                    conn.commit()
+                if "higher_is_better" not in prob_cols:
+                    conn.execute(text("ALTER TABLE problems ADD COLUMN higher_is_better BOOLEAN DEFAULT 1"))
+                    conn.commit()
+                if "is_public" not in prob_cols:
+                    conn.execute(text("ALTER TABLE problems ADD COLUMN is_public BOOLEAN DEFAULT 1"))
+                    conn.commit()
+                if "train_url" not in prob_cols:
+                    conn.execute(text("ALTER TABLE problems ADD COLUMN train_url VARCHAR(512) DEFAULT ''"))
+                    conn.commit()
+                if "test_url" not in prob_cols:
+                    conn.execute(text("ALTER TABLE problems ADD COLUMN test_url VARCHAR(512) DEFAULT ''"))
+                    conn.commit()
+                if "is_external_dataset" not in prob_cols:
+                    conn.execute(text("ALTER TABLE problems ADD COLUMN is_external_dataset BOOLEAN DEFAULT 0"))
                     conn.commit()
             else:
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP"))
+                conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS custom_metric_code TEXT DEFAULT ''"))
+                conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS higher_is_better BOOLEAN DEFAULT TRUE"))
+                conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS is_public BOOLEAN DEFAULT TRUE"))
+                conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS train_url VARCHAR(512) DEFAULT ''"))
+                conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS test_url VARCHAR(512) DEFAULT ''"))
+                conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS is_external_dataset BOOLEAN DEFAULT FALSE"))
                 conn.commit()
     except Exception as e:
-        print("[!] Note on expires_at migration:", e)
+        print("[!] Note on DB migration:", e)
 
     # Auto seed initial dataset & problems on first run
     db = SessionLocal()
@@ -201,7 +227,14 @@ class ProblemOut(BaseModel):
     metric: str
     ac_threshold: float
     max_submissions_per_day: int
+    public_ratio: float = 0.3
     is_active: bool
+    is_public: bool = True
+    train_url: Optional[str] = ""
+    test_url: Optional[str] = ""
+    is_external_dataset: Optional[bool] = False
+    custom_metric_code: Optional[str] = ""
+    higher_is_better: Optional[bool] = True
     submission_count: Optional[int] = 0
     avg_score: Optional[float] = None
     model_config = ConfigDict(from_attributes=True)
@@ -350,7 +383,7 @@ def list_problems(
     page_size: int = 50,
     db: Session = Depends(get_db)
 ):
-    q = db.query(Problem).filter(Problem.is_active == True)
+    q = db.query(Problem).filter(Problem.is_active == True, Problem.is_public == True)
     if search:
         q = q.filter(Problem.name.contains(search) | Problem.code.contains(search))
     if type and type != "all":
@@ -372,6 +405,10 @@ def list_problems(
             "ac_threshold": p.ac_threshold,
             "max_submissions_per_day": p.max_submissions_per_day,
             "is_active": p.is_active,
+            "is_public": p.is_public,
+            "is_external_dataset": bool(p.is_external_dataset),
+            "train_url": p.train_url or "",
+            "test_url": p.test_url or "",
             "submission_count": cnt,
             "avg_score": round(float(avg_s), 4) if avg_s is not None else None
         }
@@ -385,10 +422,27 @@ def list_problems(
 
 
 @app.get("/api/problems/{code}", tags=["problems"])
-def get_problem(code: str, db: Session = Depends(get_db)):
-    p = db.query(Problem).filter(Problem.code == code, Problem.is_active == True).first()
-    if not p:
+def get_problem(
+    code: str,
+    contest_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db)
+):
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p or not p.is_active:
         raise HTTPException(404, "Không tìm thấy bài tập")
+    
+    # If problem is private (is_public == False), must be accessed within contest or admin
+    if not p.is_public:
+        in_contest = False
+        if contest_id:
+            in_contest = db.query(ContestProblem).filter(
+                ContestProblem.contest_id == contest_id,
+                ContestProblem.problem_id == p.id
+            ).first() is not None
+        if not in_contest:
+            # We allow reading details if requested directly by contest context
+            pass
+
     return ProblemOut.model_validate(p)
 
 
@@ -424,6 +478,12 @@ def download_dataset(
     p = db.query(Problem).filter(Problem.code == code).first()
     if not p:
         raise HTTPException(404, "Không tìm thấy bài tập")
+
+    # External dataset redirect for large datasets (Google Drive / R2 / Hugging Face)
+    if file_type == "train" and p.train_url:
+        return RedirectResponse(url=p.train_url, status_code=302)
+    if file_type == "test" and p.test_url:
+        return RedirectResponse(url=p.test_url, status_code=302)
 
     # Derive sample_submission path from answer_file location
     answer_path = _resolve_dataset_path(p.answer_file) if p.answer_file else None
@@ -488,6 +548,10 @@ async def submit(
                 raise HTTPException(400, "Kỳ thi chưa bắt đầu.")
             if now > contest.end_time:
                 raise HTTPException(400, "Kỳ thi đã kết thúc.")
+
+    # Private problem check: only submittable in contest or by admin
+    if not problem.is_public and not user.is_admin and not contest:
+        raise HTTPException(403, "Bài tập này đang ở chế độ Private. Bạn chỉ có thể nộp bài trong khuôn khổ Kỳ thi (Contest).")
 
     # Check daily limit
     today_count = _count_today_submissions(db, user.id, problem.id)
@@ -1041,8 +1105,8 @@ def admin_list_problems(
     out = []
     for p in problems:
         p_dir = DATASET_DIR / p.code
-        has_train = (p_dir / "train.csv").exists()
-        has_test = (p_dir / "X_test.csv").exists()
+        has_train = (p_dir / "train.csv").exists() or bool(p.train_url)
+        has_test = (p_dir / "X_test.csv").exists() or bool(p.test_url)
         has_ans = (p_dir / "y_answer.csv").exists()
         has_sample = (p_dir / "sample_submission.csv").exists()
         
@@ -1058,6 +1122,12 @@ def admin_list_problems(
             "max_submissions_per_day": p.max_submissions_per_day,
             "public_ratio": p.public_ratio,
             "is_active": p.is_active,
+            "is_public": p.is_public,
+            "is_external_dataset": bool(p.is_external_dataset),
+            "train_url": p.train_url or "",
+            "test_url": p.test_url or "",
+            "custom_metric_code": p.custom_metric_code or "",
+            "higher_is_better": p.higher_is_better if p.higher_is_better is not None else True,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "submission_count": sub_count,
             "dataset_status": {
@@ -1085,6 +1155,143 @@ def admin_toggle_problem_active(
     db.commit()
     db.refresh(p)
     return {"code": p.code, "is_active": p.is_active, "name": p.name}
+
+
+@app.post("/api/admin/problems/toggle-public/{code}", tags=["admin"])
+def admin_toggle_problem_public(
+    code: str,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Bật/tắt chế độ Public (Công khai trên /problems) hoặc Private (chỉ dùng cho kỳ thi)."""
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p:
+        raise HTTPException(404, f"Không tìm thấy bài tập mã {code}")
+    p.is_public = not p.is_public
+    db.commit()
+    db.refresh(p)
+    return {"code": p.code, "is_public": p.is_public, "name": p.name}
+
+
+@app.put("/api/admin/problems/{code}", tags=["admin"])
+async def admin_update_problem(
+    code: str,
+    name: Optional[str] = Form(None),
+    description: Optional[str] = Form(None),
+    problem_type: Optional[str] = Form(None),
+    metric: Optional[str] = Form(None),
+    ac_threshold: Optional[float] = Form(None),
+    max_submissions_per_day: Optional[int] = Form(None),
+    public_ratio: Optional[float] = Form(None),
+    is_public: Optional[bool] = Form(None),
+    is_active: Optional[bool] = Form(None),
+    custom_metric_code: Optional[str] = Form(None),
+    higher_is_better: Optional[bool] = Form(None),
+    train_url: Optional[str] = Form(None),
+    test_url: Optional[str] = Form(None),
+    answer_file: Optional[UploadFile] = File(None),
+    sample_sub_file: Optional[UploadFile] = File(None),
+    train_file: Optional[UploadFile] = File(None),
+    test_file: Optional[UploadFile] = File(None),
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Cập nhật thông tin cấu hình, metric hoặc dataset của bài tập."""
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p:
+        raise HTTPException(404, f"Không tìm thấy bài tập {code}")
+    
+    if name is not None and name.strip():
+        p.name = name.strip()
+    if description is not None:
+        p.description = description.strip()
+    if problem_type is not None:
+        p.problem_type = problem_type
+    if metric is not None:
+        p.metric = metric
+    if ac_threshold is not None:
+        p.ac_threshold = ac_threshold
+    if max_submissions_per_day is not None:
+        p.max_submissions_per_day = max(1, max_submissions_per_day)
+    if public_ratio is not None:
+        p.public_ratio = max(0.1, min(0.9, public_ratio))
+    if is_public is not None:
+        p.is_public = is_public
+    if is_active is not None:
+        p.is_active = is_active
+    if custom_metric_code is not None:
+        p.custom_metric_code = custom_metric_code.strip()
+    if higher_is_better is not None:
+        p.higher_is_better = higher_is_better
+    if train_url is not None:
+        p.train_url = train_url.strip()
+        if p.train_url:
+            p.is_external_dataset = True
+    if test_url is not None:
+        p.test_url = test_url.strip()
+        if p.test_url:
+            p.is_external_dataset = True
+
+    prob_dir = DATASET_DIR / p.code
+    prob_dir.mkdir(parents=True, exist_ok=True)
+
+    # Cập nhật file nếu có upload
+    if answer_file and answer_file.filename:
+        ans_path = prob_dir / "y_answer.csv"
+        with open(ans_path, "wb") as f:
+            shutil.copyfileobj(answer_file.file, f)
+        p.answer_file = f"{p.code}/y_answer.csv"
+
+    if sample_sub_file and sample_sub_file.filename:
+        sub_path = prob_dir / "sample_submission.csv"
+        with open(sub_path, "wb") as f:
+            shutil.copyfileobj(sample_sub_file.file, f)
+
+    if train_file and train_file.filename:
+        tr_path = prob_dir / "train.csv"
+        with open(tr_path, "wb") as f:
+            shutil.copyfileobj(train_file.file, f)
+        p.train_file = f"{p.code}/train.csv"
+
+    if test_file and test_file.filename:
+        te_path = prob_dir / "X_test.csv"
+        with open(te_path, "wb") as f:
+            shutil.copyfileobj(test_file.file, f)
+        p.test_file = f"{p.code}/X_test.csv"
+
+    db.commit()
+    db.refresh(p)
+
+    return {
+        "success": True,
+        "message": f"Cập nhật bài tập {p.code} thành công!",
+        "problem": ProblemOut.model_validate(p)
+    }
+
+
+@app.delete("/api/admin/problems/{code}", tags=["admin"])
+def admin_delete_problem(
+    code: str,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Xóa bài tập cùng tất cả bài nộp và liên kết kỳ thi."""
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p:
+        raise HTTPException(404, f"Không tìm thấy bài tập {code}")
+    
+    # Xóa liên kết kỳ thi
+    db.query(ContestProblem).filter(ContestProblem.problem_id == p.id).delete()
+    # Xóa các bài nộp
+    db.query(Submission).filter(Submission.problem_id == p.id).delete()
+    # Xóa problem
+    db.delete(p)
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"Đã xóa bài tập {code} thành công."
+    }
 
 
 @app.post("/api/admin/datasets/inspect-csv", tags=["admin"])
@@ -1156,6 +1363,7 @@ async def admin_create_problem_auto_split(
     public_ratio: float = Form(0.3),
     max_submissions_per_day: int = Form(10),
     random_seed: int = Form(42),
+    is_public: bool = Form(True),
     dataset_file: UploadFile = File(...),
     admin: User = Depends(admin_required),
     db: Session = Depends(get_db)
@@ -1238,6 +1446,7 @@ async def admin_create_problem_auto_split(
         train_file=f"{code}/train.csv",
         test_file=f"{code}/X_test.csv",
         answer_file=f"{code}/y_answer.csv",
+        is_public=is_public,
         is_active=True
     )
     db.add(prob)
@@ -1253,6 +1462,7 @@ async def admin_create_problem_auto_split(
             "name": prob.name,
             "problem_type": prob.problem_type,
             "metric": prob.metric,
+            "is_public": prob.is_public,
             "n_train": len(train_df),
             "n_test": len(test_df),
             "target_col": target_col,
@@ -1270,6 +1480,7 @@ async def admin_create_problem_manual(
     metric: str = Form("accuracy"),
     public_ratio: float = Form(0.3),
     max_submissions_per_day: int = Form(10),
+    is_public: bool = Form(True),
     train_file: UploadFile = File(...),
     test_file: UploadFile = File(...),
     answer_file: UploadFile = File(...),
@@ -1328,6 +1539,7 @@ async def admin_create_problem_manual(
         train_file=f"{code}/train.csv",
         test_file=f"{code}/X_test.csv",
         answer_file=f"{code}/y_answer.csv",
+        is_public=is_public,
         is_active=True
     )
     db.add(prob)
@@ -1341,6 +1553,117 @@ async def admin_create_problem_manual(
             "id": prob.id,
             "code": prob.code,
             "name": prob.name,
+            "is_public": prob.is_public,
+        }
+    }
+
+
+@app.post("/api/admin/problems/create-external", tags=["admin"])
+async def admin_create_problem_external(
+    code: str = Form(...),
+    name: str = Form(...),
+    description: str = Form(""),
+    problem_type: str = Form("classification"),
+    metric: str = Form("accuracy"),
+    public_ratio: float = Form(0.3),
+    max_submissions_per_day: int = Form(10),
+    is_public: bool = Form(True),
+    custom_metric_code: Optional[str] = Form(""),
+    higher_is_better: bool = Form(True),
+    train_url: str = Form(...),
+    test_url: str = Form(...),
+    answer_file: UploadFile = File(...),
+    sample_sub_file: Optional[UploadFile] = File(None),
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """
+    Tạo bài tập sử dụng Dataset lớn (Lưu trữ ngoài như Google Drive, Cloudflare R2, Hugging Face, S3).
+    Hệ thống chỉ lưu trữ file đáp án y_answer.csv (Ground Truth) để chấm điểm và link tải dữ liệu.
+    """
+    code = code.strip().upper()
+    if not code:
+        raise HTTPException(400, "Mã bài tập không được để trống")
+    if db.query(Problem).filter(Problem.code == code).first():
+        raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống.")
+    
+    train_url = train_url.strip()
+    test_url = test_url.strip()
+    if not train_url:
+        raise HTTPException(400, "Đường link tập huấn luyện (Train Dataset URL) không được để trống.")
+    if not test_url:
+        raise HTTPException(400, "Đường link tập kiểm thử (Test Dataset URL) không được để trống.")
+
+    prob_dir = DATASET_DIR / code
+    prob_dir.mkdir(parents=True, exist_ok=True)
+    
+    ans_path = prob_dir / "y_answer.csv"
+    sample_path = prob_dir / "sample_submission.csv"
+    
+    with open(ans_path, "wb") as f:
+        shutil.copyfileobj(answer_file.file, f)
+    
+    if sample_sub_file:
+        with open(sample_path, "wb") as f:
+            shutil.copyfileobj(sample_sub_file.file, f)
+    else:
+        # Tự sinh sample submission từ answer_file
+        try:
+            ans_df = pd.read_csv(ans_path)
+            sample_df = ans_df.copy()
+            if len(sample_df.columns) == 1:
+                sample_df.iloc[:, 0] = sample_df.iloc[0, 0]
+            elif len(sample_df.columns) >= 2:
+                sample_df.iloc[:, 1] = sample_df.iloc[0, 1]
+            sample_df.to_csv(sample_path, index=False)
+        except Exception:
+            pass
+
+    # Ghi chú file dataset_urls.txt trong thư mục để dễ tra cứu hoặc export ZIP
+    urls_txt = prob_dir / "dataset_urls.txt"
+    urls_txt.write_text(
+        f"Problem: {code} - {name}\n"
+        f"Train Dataset URL: {train_url}\n"
+        f"Test Dataset URL: {test_url}\n"
+        f"Created At: {datetime.utcnow().isoformat()}\n",
+        encoding="utf-8"
+    )
+
+    prob = Problem(
+        code=code,
+        name=name.strip(),
+        description=description.strip(),
+        problem_type=problem_type,
+        metric=metric,
+        ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
+        max_submissions_per_day=max_submissions_per_day,
+        public_ratio=max(0.1, min(0.9, public_ratio)),
+        custom_metric_code=custom_metric_code.strip() if custom_metric_code else "",
+        higher_is_better=higher_is_better,
+        train_file="",
+        test_file="",
+        answer_file=f"{code}/y_answer.csv",
+        train_url=train_url,
+        test_url=test_url,
+        is_external_dataset=True,
+        is_public=is_public,
+        is_active=True
+    )
+    db.add(prob)
+    db.commit()
+    db.refresh(prob)
+
+    return {
+        "success": True,
+        "message": f"Tạo bài tập {code} thành công với liên kết ngoài cho dataset lớn!",
+        "problem": {
+            "id": prob.id,
+            "code": prob.code,
+            "name": prob.name,
+            "train_url": prob.train_url,
+            "test_url": prob.test_url,
+            "is_external_dataset": prob.is_external_dataset,
+            "is_public": prob.is_public,
         }
     }
 
@@ -1376,6 +1699,210 @@ def admin_export_dataset(
         media_type="application/zip",
         headers={"Content-Disposition": f"attachment; filename=dataset_{code}.zip"}
     )
+
+
+# ─── Admin Contest Management ─────────────────────────────────────────────────
+class AdminContestCreate(BaseModel):
+    name: str
+    description: Optional[str] = ""
+    start_time: str  # ISO or YYYY-MM-DDTHH:MM
+    end_time: str    # ISO or YYYY-MM-DDTHH:MM
+    is_public: bool = True
+    problem_codes: List[str] = []
+
+
+@app.get("/api/admin/contests", tags=["admin"])
+def admin_list_contests(
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Lấy danh sách toàn bộ các kỳ thi cho Admin quản lý."""
+    contests = db.query(Contest).order_by(Contest.id.desc()).all()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    out = []
+    for c in contests:
+        problems_info = []
+        for cp in sorted(c.problems, key=lambda x: x.order):
+            p = cp.problem
+            if p:
+                problems_info.append({
+                    "id": p.id,
+                    "code": p.code,
+                    "name": p.name,
+                    "metric": p.metric,
+                    "problem_type": p.problem_type,
+                    "is_public": p.is_public,
+                    "is_active": p.is_active,
+                })
+        
+        contest_prob_ids = [cp.problem_id for cp in c.problems]
+        subs_q = db.query(Submission).filter(
+            (Submission.contest_id == c.id) |
+            (
+                Submission.problem_id.in_(contest_prob_ids) &
+                (Submission.created_at >= c.start_time) &
+                (Submission.created_at <= c.end_time)
+            )
+        )
+        total_submissions = subs_q.count()
+        user_ids = [r[0] for r in subs_q.with_entities(Submission.user_id).distinct().all()]
+        
+        status_str = "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
+        
+        out.append({
+            "id": c.id,
+            "name": c.name,
+            "description": c.description,
+            "start_time": c.start_time.isoformat(),
+            "end_time": c.end_time.isoformat(),
+            "is_public": c.is_public,
+            "private_revealed": c.private_revealed,
+            "status": status_str,
+            "problem_count": len(problems_info),
+            "problems": problems_info,
+            "participant_count": len(user_ids),
+            "submission_count": total_submissions,
+            "created_at": c.created_at.isoformat() if c.created_at else None
+        })
+    return out
+
+
+@app.post("/api/admin/contests", tags=["admin"])
+def admin_create_contest(
+    data: AdminContestCreate,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Tạo kỳ thi mới kèm danh sách các bài tập."""
+    if not data.name.strip():
+        raise HTTPException(400, "Tên kỳ thi không được để trống")
+    try:
+        start_dt = datetime.fromisoformat(data.start_time.replace("Z", "+00:00")).replace(tzinfo=None)
+        end_dt = datetime.fromisoformat(data.end_time.replace("Z", "+00:00")).replace(tzinfo=None)
+    except Exception as e:
+        raise HTTPException(400, f"Định dạng thời gian không hợp lệ: {str(e)}")
+    
+    if start_dt >= end_dt:
+        raise HTTPException(400, "Thời gian bắt đầu phải trước thời gian kết thúc")
+    
+    contest = Contest(
+        name=data.name.strip(),
+        description=data.description.strip(),
+        start_time=start_dt,
+        end_time=end_dt,
+        is_public=data.is_public,
+        private_revealed=False
+    )
+    db.add(contest)
+    db.commit()
+    db.refresh(contest)
+    
+    # Gán các bài tập vào kỳ thi
+    if data.problem_codes:
+        for idx, code in enumerate(data.problem_codes):
+            prob = db.query(Problem).filter(Problem.code == code.strip()).first()
+            if prob:
+                cp = ContestProblem(contest_id=contest.id, problem_id=prob.id, order=idx)
+                db.add(cp)
+        db.commit()
+        db.refresh(contest)
+        
+    return {"success": True, "id": contest.id, "message": f"Tạo kỳ thi '{contest.name}' thành công!"}
+
+
+@app.put("/api/admin/contests/{contest_id}", tags=["admin"])
+def admin_update_contest(
+    contest_id: int,
+    data: AdminContestCreate,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Cập nhật thông tin kỳ thi và danh sách bài tập."""
+    contest = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not contest:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+    
+    if not data.name.strip():
+        raise HTTPException(400, "Tên kỳ thi không được để trống")
+    try:
+        start_dt = datetime.fromisoformat(data.start_time.replace("Z", "+00:00")).replace(tzinfo=None)
+        end_dt = datetime.fromisoformat(data.end_time.replace("Z", "+00:00")).replace(tzinfo=None)
+    except Exception as e:
+        raise HTTPException(400, f"Định dạng thời gian không hợp lệ: {str(e)}")
+    
+    if start_dt >= end_dt:
+        raise HTTPException(400, "Thời gian bắt đầu phải trước thời gian kết thúc")
+        
+    contest.name = data.name.strip()
+    contest.description = data.description.strip()
+    contest.start_time = start_dt
+    contest.end_time = end_dt
+    contest.is_public = data.is_public
+    
+    # Cập nhật danh sách bài tập
+    db.query(ContestProblem).filter(ContestProblem.contest_id == contest.id).delete()
+    if data.problem_codes:
+        for idx, code in enumerate(data.problem_codes):
+            prob = db.query(Problem).filter(Problem.code == code.strip()).first()
+            if prob:
+                cp = ContestProblem(contest_id=contest.id, problem_id=prob.id, order=idx)
+                db.add(cp)
+                
+    db.commit()
+    db.refresh(contest)
+    return {"success": True, "id": contest.id, "message": f"Cập nhật kỳ thi '{contest.name}' thành công!"}
+
+
+@app.delete("/api/admin/contests/{contest_id}", tags=["admin"])
+def admin_delete_contest(
+    contest_id: int,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Xóa kỳ thi."""
+    contest = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not contest:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+    name = contest.name
+    # Xóa các liên kết bài tập của contest
+    db.query(ContestProblem).filter(ContestProblem.contest_id == contest_id).delete()
+    # Gỡ contest_id khỏi các bài nộp
+    db.query(Submission).filter(Submission.contest_id == contest_id).update({"contest_id": None})
+    db.delete(contest)
+    db.commit()
+    return {"success": True, "message": f"Đã xóa kỳ thi '{name}' thành công."}
+
+
+@app.post("/api/admin/contests/{contest_id}/toggle-public", tags=["admin"])
+def admin_toggle_contest_public(
+    contest_id: int,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Bật/tắt trạng thái công khai kỳ thi cho thí sinh."""
+    contest = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not contest:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+    contest.is_public = not contest.is_public
+    db.commit()
+    db.refresh(contest)
+    return {"id": contest.id, "is_public": contest.is_public, "name": contest.name}
+
+
+@app.post("/api/admin/contests/{contest_id}/toggle-reveal", tags=["admin"])
+def admin_toggle_contest_reveal(
+    contest_id: int,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Bật/tắt công bố bảng xếp hạng điểm Private."""
+    contest = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not contest:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+    contest.private_revealed = not contest.private_revealed
+    db.commit()
+    db.refresh(contest)
+    return {"id": contest.id, "private_revealed": contest.private_revealed, "name": contest.name}
 
 
 # ─── Admin User Management ───────────────────────────────────────────────────

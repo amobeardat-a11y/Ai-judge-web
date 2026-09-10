@@ -41,7 +41,13 @@ class Problem(Base):
     train_file  = Column(String(255), default="")  # path to train.csv
     test_file   = Column(String(255), default="")  # path to X_test.csv
     answer_file = Column(String(255), default="")  # path to y_test.csv (hidden)
+    train_url   = Column(String(512), default="", nullable=True)  # External URL for train dataset (Drive, R2, HF)
+    test_url    = Column(String(512), default="", nullable=True)  # External URL for test dataset
+    is_external_dataset = Column(Boolean, default=False)          # True if dataset hosted externally
     public_ratio = Column(Float, default=0.30)     # 30% public, 70% private
+    custom_metric_code = Column(Text, default="", nullable=True)  # Custom Python code
+    higher_is_better   = Column(Boolean, default=True)            # True: higher is better, False: lower
+    is_public   = Column(Boolean, default=True)                   # True: public on /problems, False: private (contest only)
     is_active   = Column(Boolean, default=True)
     created_at  = Column(DateTime, default=datetime.utcnow)
 

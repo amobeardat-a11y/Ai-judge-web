@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import { AuthProvider } from './AuthContext';
+import { ThemeProvider } from './ThemeContext';
 import Navbar from './components/Navbar';
 import HomePage from './pages/HomePage';
 import ProblemsPage from './pages/ProblemsPage';
@@ -11,6 +12,7 @@ import ContestDetailPage from './pages/ContestDetailPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import AdminProblemsPage from './pages/AdminProblemsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
+import AdminContestsPage from './pages/AdminContestsPage';
 
 function Footer() {
   return (
@@ -45,6 +47,7 @@ function AppLayout() {
         <Route path="/admin" element={<AdminProblemsPage />} />
         <Route path="/admin/problems" element={<AdminProblemsPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/contests" element={<AdminContestsPage />} />
         <Route path="*" element={
           <div id="page-container" style={{ textAlign: 'center', padding: 60 }}>
             <h1 style={{ fontSize: '4rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>404</h1>
@@ -62,7 +65,9 @@ export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <AppLayout />
+        <ThemeProvider>
+          <AppLayout />
+        </ThemeProvider>
       </AuthProvider>
     </BrowserRouter>
   );

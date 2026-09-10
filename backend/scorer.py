@@ -342,17 +342,211 @@ def auc_roc(preds: List[str], truth: List[str]) -> float:
     return float(auc)
 
 
+def r2_score(preds: List[str], truth: List[str]) -> float:
+    """Hệ số xác định R² (Coefficient of Determination) cho bài toán Regression."""
+    try:
+        p = [float(x) for x in preds]
+        t = [float(x) for x in truth]
+    except (ValueError, TypeError):
+        return 0.0
+    if not p or len(p) != len(t):
+        return 0.0
+    mean_t = sum(t) / len(t)
+    ss_tot = sum((ti - mean_t) ** 2 for ti in t)
+    ss_res = sum((ti - pi) ** 2 for pi, ti in zip(p, t))
+    if ss_tot == 0.0:
+        return 1.0 if ss_res == 0.0 else 0.0
+    return float(1.0 - (ss_res / ss_tot))
+
+
+def rmsle(preds: List[str], truth: List[str]) -> float:
+    """Root Mean Squared Logarithmic Error (chuẩn Kaggle cho dự đoán giá, doanh số)."""
+    try:
+        p = [max(0.0, float(x)) for x in preds]
+        t = [max(0.0, float(x)) for x in truth]
+    except (ValueError, TypeError):
+        return float("inf")
+    if not p or len(p) != len(t):
+        return float("inf")
+    msle = sum((math.log(pi + 1.0) - math.log(ti + 1.0)) ** 2 for pi, ti in zip(p, t)) / len(p)
+    return math.sqrt(msle)
+
+
+def mape(preds: List[str], truth: List[str]) -> float:
+    """Mean Absolute Percentage Error (%) cho bài toán chuỗi thời gian, dự báo kinh tế."""
+    try:
+        p = [float(x) for x in preds]
+        t = [float(x) for x in truth]
+    except (ValueError, TypeError):
+        return float("inf")
+    if not p or len(p) != len(t):
+        return float("inf")
+    eps = 1e-8
+    err = sum(abs((ti - pi) / (ti if abs(ti) > eps else eps)) for pi, ti in zip(p, t)) / len(p)
+    return float(err * 100.0)
+
+
+def log_loss(preds: List[str], truth: List[str]) -> float:
+    """Logarithmic Loss / Binary Cross-Entropy cho dự đoán xác suất."""
+    try:
+        p = [float(x) for x in preds]
+    except (ValueError, TypeError):
+        return float("inf")
+    if not p or len(p) != len(truth):
+        return float("inf")
+
+    unique_labels = sorted(list(set(str(x).strip() for x in truth)))
+    if len(unique_labels) == 2:
+        pos_candidates = {"1", "true", "yes", "positive", "m", "malignant", "stroke", "churn", "exited", "survived"}
+        if unique_labels[0].lower() in pos_candidates and unique_labels[1].lower() not in pos_candidates:
+            pos_label = unique_labels[0]
+        else:
+            pos_label = unique_labels[1]
+        t = [1.0 if str(x).strip() == pos_label else 0.0 for x in truth]
+    else:
+        t = []
+        for x in truth:
+            try:
+                t.append(1.0 if float(x) >= 0.5 else 0.0)
+            except ValueError:
+                t.append(1.0 if str(x).lower() in ("1", "true", "yes", "positive") else 0.0)
+
+    eps = 1e-15
+    loss = 0.0
+    for pi, ti in zip(p, t):
+        prob = min(max(pi, eps), 1.0 - eps)
+        loss -= (ti * math.log(prob) + (1.0 - ti) * math.log(1.0 - prob))
+    return float(loss / len(p))
+
+
+def precision_macro(preds: List[str], truth: List[str]) -> float:
+    """Precision Macro: Độ chuẩn xác trung bình trên các lớp."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    classes = sorted(list(set(str(g).strip().lower() for g in truth) | set(str(p).strip().lower() for p in preds)))
+    if not classes:
+        return 0.0
+    prec_list = []
+    for c in classes:
+        tp = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() == c and str(g).strip().lower() == c)
+        fp = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() == c and str(g).strip().lower() != c)
+        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        prec_list.append(prec)
+    return sum(prec_list) / len(prec_list)
+
+
+def recall_macro(preds: List[str], truth: List[str]) -> float:
+    """Recall Macro: Độ nhạy trung bình trên các lớp (quan trọng trong y tế, gian lận)."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    classes = sorted(list(set(str(g).strip().lower() for g in truth)))
+    if not classes:
+        return 0.0
+    rec_list = []
+    for c in classes:
+        tp = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() == c and str(g).strip().lower() == c)
+        fn = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() != c and str(g).strip().lower() == c)
+        rec = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        rec_list.append(rec)
+    return sum(rec_list) / len(rec_list)
+
+
+def mcc_score(preds: List[str], truth: List[str]) -> float:
+    """Matthews Correlation Coefficient: Đánh giá tối ưu cho dữ liệu mất cân bằng nhãn."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    unique_labels = sorted(list(set(str(x).strip().lower() for x in truth)))
+    pos = "1" if "1" in unique_labels else (unique_labels[0] if unique_labels else "1")
+
+    tp = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() == pos and str(g).strip().lower() == pos)
+    tn = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() != pos and str(g).strip().lower() != pos)
+    fp = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() == pos and str(g).strip().lower() != pos)
+    fn = sum(1 for p, g in zip(preds, truth) if str(p).strip().lower() != pos and str(g).strip().lower() == pos)
+
+    num = (tp * tn) - (fp * fn)
+    den = math.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
+    if den == 0.0:
+        return 0.0
+    return float(num / den)
+
+
+def balanced_accuracy(preds: List[str], truth: List[str]) -> float:
+    """Balanced Accuracy: Trung bình cộng Recall trên từng lớp."""
+    return recall_macro(preds, truth)
+
+
+def bleu_1(preds: List[str], truth: List[str]) -> float:
+    """Unigram BLEU score cho bài toán dịch máy và sinh văn bản tự nhiên (NLP)."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    scores = []
+    for p, g in zip(preds, truth):
+        p_tokens = str(p).strip().lower().split()
+        g_tokens = str(g).strip().lower().split()
+        if not p_tokens or not g_tokens:
+            scores.append(1.0 if p_tokens == g_tokens else 0.0)
+            continue
+        matches = sum(1 for tok in p_tokens if tok in g_tokens)
+        prec = matches / len(p_tokens)
+        bp = 1.0 if len(p_tokens) >= len(g_tokens) else math.exp(1.0 - len(g_tokens) / len(p_tokens))
+        scores.append(bp * prec)
+    return sum(scores) / len(scores) if scores else 0.0
+
+
+def token_f1(preds: List[str], truth: List[str]) -> float:
+    """Token-level F1 Score (chuẩn SQuAD benchmark) cho Question Answering / NLP."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    f1_list = []
+    for p, g in zip(preds, truth):
+        p_tokens = str(p).strip().lower().split()
+        g_tokens = str(g).strip().lower().split()
+        if not p_tokens or not g_tokens:
+            f1_list.append(1.0 if p_tokens == g_tokens else 0.0)
+            continue
+        common = set(p_tokens) & set(g_tokens)
+        if not common:
+            f1_list.append(0.0)
+            continue
+        num_same = sum(min(p_tokens.count(tok), g_tokens.count(tok)) for tok in common)
+        prec = num_same / len(p_tokens)
+        rec = num_same / len(g_tokens)
+        f1 = (2.0 * prec * rec) / (prec + rec) if (prec + rec) > 0 else 0.0
+        f1_list.append(f1)
+    return sum(f1_list) / len(f1_list) if f1_list else 0.0
+
+
 # Metric Registry: (function, higher_is_better, max_val)
 METRICS: Dict[str, Tuple[Any, bool, Any]] = {
-    "accuracy":    (accuracy,    True,  1.0),
-    "f1":          (f1_macro,    True,  1.0),
-    "f1_macro":    (f1_macro,    True,  1.0),
-    "f1_binary":   (f1_binary,   True,  1.0),
-    "f1_weighted": (f1_weighted, True,  1.0),
-    "rmse":        (rmse,        False, None),
-    "mae":         (mae,         False, None),
-    "auc":         (auc_roc,     True,  1.0),
-    "auc_roc":     (auc_roc,     True,  1.0),
+    # ── Classification ──
+    "accuracy":            (accuracy,            True,  1.0),
+    "f1":                  (f1_macro,            True,  1.0),
+    "f1_macro":            (f1_macro,            True,  1.0),
+    "f1_binary":           (f1_binary,           True,  1.0),
+    "f1_weighted":         (f1_weighted,         True,  1.0),
+    "precision":           (precision_macro,     True,  1.0),
+    "precision_macro":     (precision_macro,     True,  1.0),
+    "recall":              (recall_macro,        True,  1.0),
+    "recall_macro":        (recall_macro,        True,  1.0),
+    "mcc":                 (mcc_score,           True,  1.0),
+    "balanced_accuracy":   (balanced_accuracy,   True,  1.0),
+    "auc":                 (auc_roc,             True,  1.0),
+    "auc_roc":             (auc_roc,             True,  1.0),
+    "log_loss":            (log_loss,            False, None),
+    "binary_crossentropy": (log_loss,            False, None),
+
+    # ── Regression & Forecasting ──
+    "rmse":                (rmse,                False, None),
+    "mae":                 (mae,                 False, None),
+    "r2":                  (r2_score,            True,  1.0),
+    "r2_score":            (r2_score,            True,  1.0),
+    "rmsle":               (rmsle,               False, None),
+    "mape":                (mape,                False, None),
+
+    # ── NLP & Text ──
+    "bleu":                (bleu_1,              True,  1.0),
+    "bleu_1":              (bleu_1,              True,  1.0),
+    "token_f1":            (token_f1,            True,  1.0),
 }
 
 

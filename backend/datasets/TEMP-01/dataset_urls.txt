@@ -1,0 +1,4 @@
+Problem: TEMP-01 - Bai tap thu nghiem xoa
+Train Dataset URL: https://example.com/train
+Test Dataset URL: https://example.com/test
+Created At: 2026-09-10T17:05:22.177670

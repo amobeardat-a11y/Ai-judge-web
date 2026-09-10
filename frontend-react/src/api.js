@@ -22,8 +22,9 @@ export const API = {
     }
   },
 
-  async getProblem(code) {
-    const r = await fetch(`${API_BASE}/api/problems/${code}`);
+  async getProblem(code, contestId = null) {
+    const qs = contestId ? `?contest_id=${contestId}` : '';
+    const r = await fetch(`${API_BASE}/api/problems/${code}${qs}`);
     if (!r.ok) throw new Error((await r.json()).detail || 'Không tìm thấy bài tập');
     return r.json();
   },
@@ -177,6 +178,15 @@ export const API = {
     return r.json();
   },
 
+  async toggleProblemPublic(code, token) {
+    const r = await fetch(`${API_BASE}/api/admin/problems/toggle-public/${code}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi đổi chế độ bài tập');
+    return r.json();
+  },
+
   async inspectCsv(formData, token) {
     const r = await fetch(`${API_BASE}/api/admin/datasets/inspect-csv`, {
       method: 'POST',
@@ -204,6 +214,35 @@ export const API = {
       body: formData,
     });
     if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi tạo bài tập');
+    return r.json();
+  },
+
+  async createProblemExternal(formData, token) {
+    const r = await fetch(`${API_BASE}/api/admin/problems/create-external`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi tạo bài tập liên kết ngoài');
+    return r.json();
+  },
+
+  async updateProblem(code, formData, token) {
+    const r = await fetch(`${API_BASE}/api/admin/problems/${code}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi cập nhật bài tập');
+    return r.json();
+  },
+
+  async deleteProblem(code, token) {
+    const r = await fetch(`${API_BASE}/api/admin/problems/${code}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi xóa bài tập');
     return r.json();
   },
 
@@ -264,6 +303,68 @@ export const API = {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi dọn dẹp tài khoản');
+    return r.json();
+  },
+
+  // ===== Admin Contest Management =====
+  async getAdminContests(token) {
+    const r = await fetch(`${API_BASE}/api/admin/contests`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không thể tải danh sách kỳ thi');
+    return r.json();
+  },
+
+  async createContest(data, token) {
+    const r = await fetch(`${API_BASE}/api/admin/contests`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data),
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi tạo kỳ thi');
+    return r.json();
+  },
+
+  async updateContest(contestId, data, token) {
+    const r = await fetch(`${API_BASE}/api/admin/contests/${contestId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data),
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi cập nhật kỳ thi');
+    return r.json();
+  },
+
+  async deleteContest(contestId, token) {
+    const r = await fetch(`${API_BASE}/api/admin/contests/${contestId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi xóa kỳ thi');
+    return r.json();
+  },
+
+  async toggleContestPublic(contestId, token) {
+    const r = await fetch(`${API_BASE}/api/admin/contests/${contestId}/toggle-public`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi đổi trạng thái kỳ thi');
+    return r.json();
+  },
+
+  async toggleContestReveal(contestId, token) {
+    const r = await fetch(`${API_BASE}/api/admin/contests/${contestId}/toggle-reveal`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi đổi trạng thái công bố điểm');
     return r.json();
   }
 };

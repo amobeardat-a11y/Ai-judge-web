@@ -28,14 +28,36 @@ export const API = {
     return r.json();
   },
 
-  async getSubmissions(params = {}) {
+  async getSubmissions(params = {}, token = null) {
     try {
-      const qs = new URLSearchParams(params).toString();
-      const r = await fetch(`${API_BASE}/api/submissions?${qs}`);
+      const cleanParams = {};
+      Object.keys(params).forEach(k => {
+        if (params[k] !== undefined && params[k] !== null && params[k] !== '') {
+          cleanParams[k] = params[k];
+        }
+      });
+      const qs = new URLSearchParams(cleanParams).toString();
+      const headers = {};
+      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const r = await fetch(`${API_BASE}/api/submissions?${qs}`, { headers });
       return r.json();
     } catch {
       return { total: 0, items: [] };
     }
+  },
+
+  getSubmissionDownloadUrl(subId, token = null) {
+    let url = `${API_BASE}/api/submissions/${subId}/download`;
+    if (token) url += `?token=${encodeURIComponent(token)}`;
+    return url;
+  },
+
+  async previewSubmission(subId, token = null) {
+    const headers = {};
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const r = await fetch(`${API_BASE}/api/submissions/${subId}/preview`, { headers });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không thể xem nội dung bài nộp');
+    return r.json();
   },
 
   async getLeaderboard(code, type = 'public') {

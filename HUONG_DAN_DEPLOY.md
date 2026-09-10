@@ -85,8 +85,21 @@ git push -u origin main
 | Key | Value | Ý nghĩa |
 | :--- | :--- | :--- |
 | `DATABASE_URL` | *(Dán chuỗi kết nối Neon Postgres đã copy ở Bước 1)* | Kết nối cơ sở dữ liệu |
-| `SECRET_KEY` | *(Nhấp nút Generate hoặc điền chuỗi ngẫu nhiên dài 32 ký tự)* | Mã hóa JWT token an toàn |
+| `SECRET_KEY` | *(Xem hướng dẫn tạo bên dưới* ⬇️*)* | 🔐 Mã hóa JWT token — **BẮT BUỘC** |
+| `ALLOWED_ORIGINS` | `https://ai-judge.vercel.app` | 🔐 Giới hạn CORS chỉ cho domain Vercel |
 | `PYTHON_VERSION` | `3.11.9` | Cố định phiên bản Python ổn định |
+
+> **🔐 Cách tạo `SECRET_KEY` an toàn** — Chạy lệnh này trên terminal của bạn:
+> ```bash
+> python -c "import secrets; print(secrets.token_hex(32))"
+> ```
+> Kết quả sẽ là một chuỗi 64 ký tự ngẫu nhiên, ví dụ:
+> ```
+> a3f8d2e1c7b946f05e123d4a8e9c0b2f7d5e6a1b3c4d5e6f7a8b9c0d1e2f3a4
+> ```
+> Copy chuỗi đó và dán vào ô Value của `SECRET_KEY` trên Render.
+>
+> ⚠️ **CẢNH BÁO**: Nếu bạn **không set `SECRET_KEY`**, server sẽ **từ chối khởi động** khi kết nối với PostgreSQL (production mode) để bảo vệ hệ thống.
 
 7. Nhấp vào **Create Web Service**.
 8. Render sẽ tự động tải source code, cài đặt `requirements.txt`, kết nối đến Neon Postgres, tự động tạo các bảng và chạy `seed_database()` khởi tạo sẵn tài khoản admin cùng toàn bộ 11 bài toán.
@@ -159,8 +172,15 @@ Sau khi deploy thành công:
      ```
   3. Máy chủ Render sẽ luôn nhận được request định kỳ và không bao giờ bị rơi vào trạng thái ngủ!
 
-### 2. Lỗi CORS khi gọi API từ Vercel
-- Hệ thống AI Judge đã được cấu hình sẵn `allow_origins=["*"]` trong file `backend/main.py`. Mọi tên miền của Vercel (kể cả tên miền tùy chỉnh `.vn`, `.com`) đều được phép gọi API bình thường.
+### 2. Cấu hình CORS cho domain Vercel
+- Biến môi trường `ALLOWED_ORIGINS` kiểm soát domain nào được phép gọi API.
+- Khi **không set** (dev local): server chấp nhận mọi domain (`*`), thuận tiện cho phát triển.
+- Khi đã **set trên Render** (production): server chỉ chấp nhận đúng domain bạn khai báo.
+- **Nếu bạn đổi domain Vercel** (ví dụ thêm custom domain `.vn`), hãy cập nhật `ALLOWED_ORIGINS` trên Render thành:
+  ```text
+  https://ai-judge.vercel.app,https://aijudge.edu.vn
+  ```
+  *(Phân tách nhiều domain bằng dấu phẩy, không có khoảng trắng đầu/cuối)*.
 
 ### 3. Lỗi 404 khi tải lại trang (F5) trên Vercel
 - File `frontend-react/vercel.json` đã được cài đặt sẵn cấu hình rewrite toàn bộ URL về `index.html`:

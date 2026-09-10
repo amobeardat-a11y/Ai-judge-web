@@ -429,8 +429,7 @@ export default function AdminProblemsPage() {
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
                         <a
-                          href={`${API.base}/api/admin/problems/${p.code}/export-dataset`}
-                          headers={{ Authorization: `Bearer ${token}` }}
+                          href={`${API.base}/api/admin/problems/${p.code}/export-dataset?token=${encodeURIComponent(token || '')}`}
                           className="btn"
                           style={{ padding: '3px 8px', fontSize: '0.75rem' }}
                           title="Tải trọn bộ file ZIP dataset"

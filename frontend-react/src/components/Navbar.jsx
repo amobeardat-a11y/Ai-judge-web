@@ -120,10 +120,16 @@ export default function Navbar() {
                 <span style={{ marginLeft: 4, fontSize: '0.7em', opacity: 0.7 }}>▾</span>
               </button>
               {userMenuOpen && (
-                <div className="nav-dropdown" style={{ display: 'block', right: 0, left: 'auto', top: '100%' }}>
-                  <Link to={`/user/${user.username}`} onClick={() => setUserMenuOpen(false)}>Profile</Link>
-                  <Link to="/admin" onClick={() => setUserMenuOpen(false)} style={{ display: user.is_admin ? undefined : 'none' }}>Admin</Link>
-                  <a href="#" onClick={(e) => { e.preventDefault(); logout(); setUserMenuOpen(false); }}>Logout</a>
+                <div className="nav-dropdown" style={{ display: 'block', right: 0, left: 'auto', top: '100%', minWidth: 160 }}>
+                  <Link to="/submissions?mine=1" onClick={() => setUserMenuOpen(false)} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    📁 Bài nộp của tôi
+                  </Link>
+                  <Link to="/admin" onClick={() => setUserMenuOpen(false)} style={{ display: user.is_admin ? undefined : 'none' }}>
+                    ⚙ Quản trị
+                  </Link>
+                  <a href="#" onClick={(e) => { e.preventDefault(); logout(); setUserMenuOpen(false); }} style={{ color: '#ff6666' }}>
+                    Đăng xuất
+                  </a>
                 </div>
               )}
             </div>

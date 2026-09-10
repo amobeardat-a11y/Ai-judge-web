@@ -53,42 +53,87 @@ def _detect_and_parse_csv(text: str) -> List[List[str]]:
     return rows
 
 
-def _is_header_row(row: List[str], expected_len: Optional[int] = None) -> bool:
+def _is_float(val: str) -> bool:
+    try:
+        float(val)
+        return True
+    except (ValueError, TypeError):
+        return False
+
+
+COMMON_METADATA_HEADERS = {
+    "id", "index", "stt", "no", "passengerid", "row", "row_id", "key",
+    "prediction", "predictions", "pred", "preds", "output", "result",
+    "target", "targets", "label", "labels", "y", "y_true", "y_pred"
+}
+
+COMMON_TARGET_HEADERS = {
+    "survived", "species", "outcome", "medv", "price", "price_billion",
+    "is_fraud", "sentiment", "class", "category", "value", "charges",
+    "stroke", "churn", "medhouseval", "diagnosis", "exited", "bmi",
+    "salary", "sales", "revenue", "loss", "cost", "total", "score"
+}
+
+ALL_COMMON_HEADERS = COMMON_METADATA_HEADERS | COMMON_TARGET_HEADERS
+
+
+def _detect_header(rows: List[List[str]], expected_len: Optional[int] = None) -> bool:
     """
     Kiểm tra xem dòng đầu tiên có phải là header (tiêu đề cột) hay không.
-    Ví dụ: 'id', 'prediction', 'Survived', 'label', 'target', 'species', 'price', etc.
+    Thông minh nhận biết dựa trên số dòng mong đợi và kiểu dữ liệu.
     """
-    if not row:
+    if not rows:
         return False
-    
-    # Danh sách các từ khóa tiêu đề phổ biến
-    common_headers = {
-        "id", "index", "stt", "no", "passengerid", "row", "key",
-        "label", "prediction", "pred", "output", "result", "target",
-        "survived", "species", "outcome", "medv", "price", "price_billion",
-        "is_fraud", "sentiment", "class", "category", "value", "y", "y_true", "y_pred"
-    }
 
-    # Nếu bất kỳ ô nào trong dòng đầu chứa từ khóa tiêu đề (không phân biệt hoa thường)
-    for cell in row:
-        c_lower = cell.lower().replace("_", "").replace("-", "").strip()
-        if c_lower in common_headers:
+    n_rows = len(rows)
+    row0 = rows[0]
+
+    # Nếu biết trước số dòng mong đợi:
+    if expected_len is not None:
+        if n_rows == expected_len + 1:
+            # Có chính xác thêm 1 dòng -> Dòng đầu là header
+            return True
+        if n_rows == expected_len:
+            # Số dòng khớp chính xác -> Thông thường dòng đầu là data
+            # Chỉ coi là header nếu có 2 cột trở lên và chứa ID/Index rõ ràng
+            if len(row0) >= 2:
+                r0_lower = [c.lower().replace("_", "").replace("-", "").strip() for c in row0]
+                if any(c in {"id", "passengerid", "stt", "index", "row"} for c in r0_lower):
+                    return True
+            return False
+
+    # Nếu không truyền expected_len:
+    r0_lower = [c.lower().replace("_", "").replace("-", "").strip() for c in row0]
+
+    # Nếu dòng đầu có cột ID/Index hoặc từ khóa metadata thuần túy
+    if any(c in COMMON_METADATA_HEADERS for c in r0_lower):
+        return True
+
+    if len(rows) > 1:
+        row1 = rows[1]
+        r0_numeric = all(_is_float(c) for c in row0)
+        r1_numeric = all(_is_float(c) for c in row1)
+        # Dòng 0 là chữ, dòng 1 là số -> Chắc chắn dòng 0 là header
+        if not r0_numeric and r1_numeric:
             return True
 
-    # Nếu tất cả các ô trong dòng đầu không thể ép kiểu sang float, nhưng các dòng sau là số -> khả năng cao là header
-    all_non_numeric = True
-    for cell in row:
-        try:
-            float(cell)
-            all_non_numeric = False
-            break
-        except ValueError:
-            pass
+        # Cả dòng 0 và dòng 1 đều là chữ:
+        # Kiểm tra xem cell ở dòng 0 có nằm trong COMMON_TARGET_HEADERS
+        # VÀ cell đó không xuất hiện lặp lại trong các dòng dữ liệu tiếp theo
+        for col_idx, cell_str in enumerate(r0_lower):
+            if cell_str in COMMON_TARGET_HEADERS:
+                # Kiểm tra 5 dòng tiếp theo
+                next_vals = [rows[i][col_idx].lower().strip() for i in range(1, min(6, len(rows))) if col_idx < len(rows[i])]
+                if cell_str not in next_vals:
+                    return True
 
-    return all_non_numeric
+    return False
 
 
-def extract_prediction_values(rows: List[List[str]]) -> Tuple[List[str], Optional[str]]:
+def extract_prediction_values(
+    rows: List[List[str]],
+    expected_len: Optional[int] = None
+) -> Tuple[List[str], Optional[str]]:
     """
     Trích xuất cột giá trị dự đoán từ ma trận CSV.
     Hỗ trợ:
@@ -100,7 +145,7 @@ def extract_prediction_values(rows: List[List[str]]) -> Tuple[List[str], Optiona
     if not rows:
         return [], "File bài nộp bị rỗng."
 
-    has_header = _is_header_row(rows[0])
+    has_header = _detect_header(rows, expected_len)
     header = rows[0] if has_header else None
     data_rows = rows[1:] if has_header else rows
 
@@ -151,7 +196,7 @@ def extract_ground_truth_values(rows: List[List[str]]) -> List[str]:
     """Trích xuất đáp án chuẩn (ground truth) từ file đáp án của hệ thống."""
     if not rows:
         return []
-    has_header = _is_header_row(rows[0])
+    has_header = _detect_header(rows)
     data_rows = rows[1:] if has_header else rows
     
     # Lấy cột cuối hoặc cột duy nhất
@@ -250,9 +295,31 @@ def mae(preds: List[str], truth: List[str]) -> float:
 
 def auc_roc(preds: List[str], truth: List[str]) -> float:
     """Tính AUC-ROC chuẩn xác bằng Mann-Whitney U rank statistic."""
-    scores = [float(x) for x in preds]
-    labels = [int(float(x) >= 0.5) if x.replace(".", "", 1).isdigit() else (1 if str(x).lower() in ("1", "true", "yes", "positive") else 0) for x in truth]
-    
+    try:
+        scores = [float(x) for x in preds]
+    except ValueError:
+        return 0.0
+
+    # Determine unique classes
+    unique_labels = sorted(list(set(str(x).strip() for x in truth)))
+    if len(unique_labels) < 2:
+        return 0.5
+    elif len(unique_labels) == 2:
+        pos_candidates = {"1", "true", "yes", "positive", "m", "malignant", "stroke", "churn", "exited", "survived"}
+        if unique_labels[0].lower() in pos_candidates and unique_labels[1].lower() not in pos_candidates:
+            pos_label = unique_labels[0]
+        else:
+            pos_label = unique_labels[1]
+        labels = [1 if str(x).strip() == pos_label else 0 for x in truth]
+    else:
+        # Fallback to numeric >= 0.5
+        labels = []
+        for x in truth:
+            try:
+                labels.append(int(float(x) >= 0.5))
+            except ValueError:
+                labels.append(1 if str(x).lower() in ("1", "true", "yes", "positive") else 0)
+
     pos_count = sum(labels)
     neg_count = len(labels) - pos_count
     if pos_count == 0 or neg_count == 0:
@@ -320,8 +387,8 @@ def score_submission(
         if not truth:
             return {"status": "error", "error": "Lỗi hệ thống: Không thể đọc dữ liệu từ file đáp án.", "public_score": None}
 
-        # 3. Extract user predictions
-        preds, parse_error = extract_prediction_values(sub_rows)
+        # 3. Extract user predictions (with expected_len)
+        preds, parse_error = extract_prediction_values(sub_rows, expected_len=len(truth))
         if parse_error:
             return {"status": "error", "error": parse_error, "public_score": None}
 

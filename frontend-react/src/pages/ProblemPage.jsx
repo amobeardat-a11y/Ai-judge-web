@@ -735,6 +735,27 @@ export default function ProblemPage() {
   const [lbType, setLbType] = useState('public');
   const fileRef = useRef();
 
+  // Preview Modal State
+  const [previewSub, setPreviewSub] = useState(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewData, setPreviewData] = useState(null);
+  const [previewError, setPreviewError] = useState('');
+
+  const openPreview = async (sub) => {
+    setPreviewSub(sub);
+    setPreviewLoading(true);
+    setPreviewError('');
+    setPreviewData(null);
+    try {
+      const data = await API.previewSubmission(sub.id, token);
+      setPreviewData(data);
+    } catch (err) {
+      setPreviewError(err.message || 'Không thể xem nội dung bài nộp.');
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const meta = PROBLEM_METADATA[code] || PROBLEM_METADATA['AI-001'];
 
   useEffect(() => {
@@ -1024,11 +1045,13 @@ export default function ProblemPage() {
                           <th style={{ textAlign: 'center' }}>Điểm Public</th>
                           <th style={{ textAlign: 'center' }}>Mức đánh giá</th>
                           <th style={{ textAlign: 'right' }}>Thời gian nộp</th>
+                          <th style={{ textAlign: 'center', width: 140 }}>Thao tác</th>
                         </tr>
                       </thead>
                       <tbody>
                         {mySubmissions.map((s) => {
                           const sl = getScoreLevel(s.public_score, problem.metric);
+                          const downloadUrl = API.getSubmissionDownloadUrl(s.id, token);
                           return (
                             <tr key={s.id}>
                               <td style={{ fontFamily: 'monospace', color: 'var(--text-muted)' }}>#{s.id}</td>
@@ -1051,6 +1074,28 @@ export default function ProblemPage() {
                               </td>
                               <td style={{ textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
                                 {timeAgo(s.created_at)}
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <div style={{ display: 'flex', gap: 6, justifyContent: 'center', alignItems: 'center' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => openPreview(s)}
+                                    className="btn"
+                                    title="Xem trước nội dung dự đoán"
+                                    style={{ padding: '2px 8px', fontSize: '0.75rem' }}
+                                  >
+                                    👁 Xem
+                                  </button>
+                                  <a
+                                    href={downloadUrl}
+                                    download
+                                    className="btn btn-primary"
+                                    title="Tải về file CSV kết quả bài nộp"
+                                    style={{ padding: '2px 8px', fontSize: '0.75rem', textDecoration: 'none' }}
+                                  >
+                                    📥 Tải
+                                  </a>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -1134,6 +1179,127 @@ export default function ProblemPage() {
           </div>
         </div>
       </div>
+
+      {/* Submission Preview Modal */}
+      {previewSub && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'rgba(0,0,0,0.7)',
+          backdropFilter: 'blur(3px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: 16
+        }}>
+          <div style={{
+            background: 'var(--bg-primary, #1e1e1e)',
+            border: '1px solid var(--border-primary, #444)',
+            borderRadius: 6,
+            width: '100%',
+            maxWidth: 620,
+            maxHeight: '85vh',
+            display: 'flex',
+            flexDirection: 'column',
+            boxShadow: '0 12px 36px rgba(0,0,0,0.6)'
+          }}>
+            <div style={{
+              padding: '12px 16px',
+              borderBottom: '1px solid var(--border-primary)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center'
+            }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '1rem', color: 'var(--text-primary)' }}>
+                  📄 Chi tiết bài nộp #{previewSub.id} ({problem?.code})
+                </h3>
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 2 }}>
+                  Mô tả: {previewSub.description || 'Không có mô tả'} • Điểm: {formatScore(previewSub.public_score, problem?.metric)}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewSub(null)}
+                style={{ background: 'none', border: 'none', color: 'var(--text-muted)', fontSize: '1.2rem', cursor: 'pointer' }}
+              >
+                ✕
+              </button>
+            </div>
+
+            <div style={{ padding: 16, overflowY: 'auto', flex: 1 }}>
+              {previewLoading ? (
+                <div style={{ textAlign: 'center', padding: 30, color: 'var(--text-muted)' }}>Đang đọc file bài nộp...</div>
+              ) : previewError ? (
+                <div style={{ color: '#ff4444', padding: 12, background: 'rgba(255,68,68,0.1)', borderRadius: 4 }}>
+                  {previewError}
+                </div>
+              ) : previewData ? (
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    <span>Tổng số dòng: <strong>{previewData.total_lines}</strong> dòng</span>
+                    <span>Hiển thị 30 dòng đầu tiên</span>
+                  </div>
+                  <pre style={{
+                    background: '#141414',
+                    border: '1px solid var(--border-primary)',
+                    borderRadius: 4,
+                    padding: '10px 12px',
+                    fontSize: '0.82rem',
+                    fontFamily: 'monospace',
+                    maxHeight: 320,
+                    overflowY: 'auto',
+                    lineHeight: 1.5,
+                    color: '#dcdcdc'
+                  }}>
+                    {previewData.preview_lines.map((line, idx) => (
+                      <div key={idx} style={{ display: 'flex', gap: 12 }}>
+                        <span style={{ width: 28, color: '#666', textAlign: 'right', userSelect: 'none' }}>{idx + 1}</span>
+                        <span>{line}</span>
+                      </div>
+                    ))}
+                  </pre>
+                  {previewData.is_truncated && (
+                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 6, fontStyle: 'italic' }}>
+                      (File còn tiếp {previewData.total_lines - 30} dòng nữa...)
+                    </div>
+                  )}
+                </div>
+              ) : null}
+            </div>
+
+            <div style={{
+              padding: '10px 16px',
+              borderTop: '1px solid var(--border-primary)',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              background: 'var(--bg-table-header)'
+            }}>
+              <button
+                type="button"
+                onClick={() => setPreviewSub(null)}
+                className="btn"
+                style={{ padding: '6px 14px', fontSize: '0.85rem' }}
+              >
+                Đóng
+              </button>
+              <a
+                href={API.getSubmissionDownloadUrl(previewSub.id, token)}
+                download
+                className="btn btn-primary"
+                style={{ padding: '6px 14px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
+              >
+                📥 Tải trọn bộ file CSV
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

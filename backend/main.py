@@ -9,7 +9,7 @@ import zipfile
 import pandas as pd
 import bcrypt
 import jwt
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional, List
 from contextlib import asynccontextmanager
@@ -21,7 +21,7 @@ from fastapi import (
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 from sqlalchemy import create_engine, func, and_, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -37,11 +37,37 @@ DATABASE_URL  = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'aijudge.db'}"
 if DATABASE_URL.startswith("postgres://"):
     DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
 
-SECRET_KEY    = os.getenv("SECRET_KEY", "AI_JUDGE_SECRET_KEY_SUPER_SECURE_RANDOM_2026")
-ALGORITHM     = "HS256"
-TOKEN_EXPIRE  = 60 * 24 * 7  # 7 days
-UPLOAD_DIR    = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
-DATASET_DIR   = Path(os.getenv("DATASET_DIR", BASE_DIR / "datasets"))
+_DEFAULT_SECRET  = "AI_JUDGE_SECRET_KEY_SUPER_SECURE_RANDOM_2026"
+SECRET_KEY       = os.getenv("SECRET_KEY", _DEFAULT_SECRET)
+ALGORITHM       = "HS256"
+TOKEN_EXPIRE     = 60 * 24 * 7  # 7 days
+UPLOAD_DIR       = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
+DATASET_DIR      = Path(os.getenv("DATASET_DIR", BASE_DIR / "datasets"))
+
+# ─── Security: Phát hiện secret key mặc định (nguy hiểm ở production) ─────────
+_IS_PRODUCTION = os.getenv("DATABASE_URL", "").startswith("postgresql")
+if SECRET_KEY == _DEFAULT_SECRET:
+    if _IS_PRODUCTION:
+        raise RuntimeError(
+            "[SECURITY] SECRET_KEY is still using the insecure default value!\n"
+            "Please set the SECRET_KEY environment variable on Render before deploying to production.\n"
+            "Generate one with: python -c \"import secrets; print(secrets.token_hex(32))\""
+        )
+    else:
+        print(
+            "[WARN] SECRET_KEY dang dung gia tri mac dinh (chi an toan trong dev).\n"
+            "Hay set bien moi truong SECRET_KEY khi deploy len Render!"
+        )
+
+# ─── CORS: Đọc danh sách domain cho phép từ biến môi trường ───────────────────
+# Dev: ALLOWED_ORIGINS không được set → dùng ['*'] (cho localhost)
+# Production: Set ALLOWED_ORIGINS=https://your-app.vercel.app trên Render
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "")
+ALLOWED_ORIGINS: list = (
+    [o.strip() for o in _raw_origins.split(",") if o.strip()]
+    if _raw_origins
+    else ["*"]
+)
 
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 DATASET_DIR.mkdir(parents=True, exist_ok=True)
@@ -102,7 +128,7 @@ def verify_password(plain: str, hashed: str) -> bool:
         return False
 
 def create_token(data: dict, expires_minutes: int = TOKEN_EXPIRE) -> str:
-    expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
+    expire = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(minutes=expires_minutes)
     return jwt.encode({**data, "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
 
 def get_current_user(token: str, db: Session) -> User:
@@ -115,7 +141,9 @@ def get_current_user(token: str, db: Session) -> User:
         raise HTTPException(status_code=401, detail="Token không hợp lệ hoặc đã hết hạn")
     user = db.query(User).filter(User.username == username).first()
     if not user or not user.is_active:
-        raise HTTPException(status_code=401, detail="Người dùng không tồn tại")
+        raise HTTPException(status_code=401, detail="Người dùng không tồn tại hoặc đã bị khóa")
+    if user.expires_at and datetime.now(timezone.utc).replace(tzinfo=None) > user.expires_at:
+        raise HTTPException(status_code=403, detail="Tài khoản đã hết hạn sử dụng. Vui lòng liên hệ ban tổ chức.")
     return user
 
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -176,7 +204,7 @@ class ProblemOut(BaseModel):
     is_active: bool
     submission_count: Optional[int] = 0
     avg_score: Optional[float] = None
-    class Config: from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class SubmissionOut(BaseModel):
     id: int
@@ -191,7 +219,8 @@ class SubmissionOut(BaseModel):
     private_score: Optional[float] = None
     status: str = "pending"
     created_at: datetime
-    class Config: from_attributes = True
+    can_download: Optional[bool] = False
+    model_config = ConfigDict(from_attributes=True)
 
 class LeaderboardEntry(BaseModel):
     rank: int
@@ -205,8 +234,9 @@ app = FastAPI(title="AI Judge API", version="1.0.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=ALLOWED_ORIGINS,
+    # Khi allow_origins=["*"], credentials phải là False (quy tắc CORS trình duyệt)
+    allow_credentials=ALLOWED_ORIGINS != ["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -245,7 +275,7 @@ def login(data: LoginIn, db: Session = Depends(get_db)):
         raise HTTPException(401, "Tên đăng nhập hoặc mật khẩu không đúng")
     if not user.is_active:
         raise HTTPException(403, "Tài khoản đã bị vô hiệu hóa")
-    if user.expires_at and datetime.utcnow() > user.expires_at:
+    if user.expires_at and datetime.now(timezone.utc).replace(tzinfo=None) > user.expires_at:
         exp_str = user.expires_at.strftime("%d/%m/%Y %H:%M")
         raise HTTPException(403, f"Tài khoản của bạn đã hết hạn sử dụng vào lúc {exp_str}. Vui lòng liên hệ ban tổ chức.")
     token = create_token({"sub": user.username})
@@ -362,6 +392,29 @@ def get_problem(code: str, db: Session = Depends(get_db)):
     return ProblemOut.model_validate(p)
 
 
+def _resolve_dataset_path(file_path_str: str) -> Path:
+    """Xác định đường dẫn file dataset tuyệt đối hoặc tương đối một cách an toàn trên mọi hệ điều hành."""
+    if not file_path_str:
+        return Path("")
+    p = Path(file_path_str)
+    if p.is_absolute() and p.exists():
+        return p
+    target = DATASET_DIR / file_path_str
+    if target.exists():
+        return target
+    # Trường hợp đường dẫn được lưu từ môi trường khác (VD Windows path sang Linux/Render)
+    parts = p.parts
+    if len(parts) >= 2:
+        rel_target = DATASET_DIR / parts[-2] / parts[-1]
+        if rel_target.exists():
+            return rel_target
+    if len(parts) >= 1:
+        single_target = DATASET_DIR / parts[-1]
+        if single_target.exists():
+            return single_target
+    return target
+
+
 @app.get("/api/problems/{code}/download/{file_type}", tags=["problems"])
 def download_dataset(
     code: str,
@@ -376,7 +429,7 @@ def download_dataset(
     if file_type not in file_map:
         raise HTTPException(400, "Loại file không hợp lệ (chọn train hoặc test)")
 
-    path = DATASET_DIR / file_map[file_type]
+    path = _resolve_dataset_path(file_map[file_type])
     if not path.exists():
         raise HTTPException(404, "File chưa có sẵn trên hệ thống.")
 
@@ -385,11 +438,12 @@ def download_dataset(
 
 # ─── Submissions ──────────────────────────────────────────────────────
 def _count_today_submissions(db: Session, user_id: int, problem_id: int) -> int:
-    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_start = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)
     return db.query(Submission).filter(
         Submission.user_id == user_id,
         Submission.problem_id == problem_id,
-        Submission.created_at >= today_start
+        Submission.created_at >= today_start,
+        Submission.status != "error"
     ).count()
 
 
@@ -423,7 +477,7 @@ async def submit(
         raise HTTPException(400, "Nội dung bài nộp bị trống.")
 
     # Read answer file
-    answer_path = DATASET_DIR / problem.answer_file
+    answer_path = _resolve_dataset_path(problem.answer_file)
     if not answer_path.exists():
         raise HTTPException(500, "Lỗi hệ thống: file đáp án chưa được cấu hình.")
 
@@ -499,6 +553,7 @@ def my_submissions(
         item.problem_code = problem.code
         item.problem_name = problem.name
         item.metric = problem.metric
+        item.can_download = True
         out.append(item)
     return out
 
@@ -507,9 +562,45 @@ def my_submissions(
 def all_submissions(
     page: int = 1,
     page_size: int = 30,
+    problem_code: Optional[str] = Query(None, alias="code"),
+    username: Optional[str] = None,
+    status: Optional[str] = None,
+    mine: bool = False,
+    token: Optional[str] = Query(None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     db: Session = Depends(get_db)
 ):
-    q = db.query(Submission).order_by(Submission.created_at.desc())
+    raw_token = credentials.credentials if credentials else token
+    current_user = None
+    if raw_token:
+        try:
+            current_user = get_current_user(raw_token, db)
+        except Exception:
+            pass
+
+    q = db.query(Submission)
+
+    if mine:
+        if not current_user:
+            raise HTTPException(401, "Vui lòng đăng nhập để xem bài nộp của bạn.")
+        q = q.filter(Submission.user_id == current_user.id)
+
+    if problem_code:
+        prob = db.query(Problem).filter(Problem.code == problem_code).first()
+        if prob:
+            q = q.filter(Submission.problem_id == prob.id)
+        else:
+            return {"total": 0, "items": []}
+
+    if username:
+        matched_users = db.query(User.id).filter(User.username.contains(username.strip())).all()
+        user_ids = [u[0] for u in matched_users]
+        q = q.filter(Submission.user_id.in_(user_ids))
+
+    if status and status != "all":
+        q = q.filter(Submission.status == status)
+
+    q = q.order_by(Submission.created_at.desc())
     total = q.count()
     subs = q.offset((page-1)*page_size).limit(page_size).all()
     
@@ -522,9 +613,92 @@ def all_submissions(
         item.problem_code = p.code if p else f"P#{s.problem_id}"
         item.problem_name = p.name if p else ""
         item.metric = p.metric if p else ""
+        if current_user:
+            item.can_download = (s.user_id == current_user.id or current_user.is_admin)
+        else:
+            item.can_download = False
         out.append(item)
 
     return {"total": total, "items": out}
+
+
+@app.get("/api/submissions/{submission_id}/download", tags=["submissions"])
+def download_submission_file(
+    submission_id: int,
+    token: Optional[str] = Query(None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db)
+):
+    """Cho phép thí sinh tải lại file CSV bài nộp của chính mình, hoặc Admin tải bài bất kỳ."""
+    raw_token = credentials.credentials if credentials else token
+    if not raw_token:
+        raise HTTPException(401, "Cần đăng nhập để tải file bài nộp.")
+    current_user = get_current_user(raw_token, db)
+
+    sub = db.query(Submission).filter(Submission.id == submission_id).first()
+    if not sub:
+        raise HTTPException(404, "Không tìm thấy bài nộp.")
+
+    # Kiểm tra quyền: chỉ người nộp hoặc Admin mới được tải
+    if sub.user_id != current_user.id and not current_user.is_admin:
+        raise HTTPException(403, "Bạn không có quyền tải bài nộp của thí sinh khác.")
+
+    sub_path = Path(sub.file_path) if sub.file_path else UPLOAD_DIR / f"sub_{sub.id}.csv"
+    if not sub_path.exists():
+        fallback = UPLOAD_DIR / f"sub_{sub.id}.csv"
+        if fallback.exists():
+            sub_path = fallback
+        else:
+            raise HTTPException(404, "File bài nộp không tồn tại trên hệ thống lưu trữ.")
+
+    prob = db.query(Problem).filter(Problem.id == sub.problem_id).first()
+    prob_code = prob.code if prob else f"P{sub.problem_id}"
+    filename = f"submission_{sub.id}_{prob_code}.csv"
+
+    return FileResponse(
+        sub_path,
+        media_type="text/csv",
+        filename=filename,
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
+@app.get("/api/submissions/{submission_id}/preview", tags=["submissions"])
+def preview_submission_content(
+    submission_id: int,
+    token: Optional[str] = Query(None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db)
+):
+    """Xem nhanh 30 dòng đầu của bài nộp."""
+    raw_token = credentials.credentials if credentials else token
+    if not raw_token:
+        raise HTTPException(401, "Cần đăng nhập để xem nội dung bài nộp.")
+    current_user = get_current_user(raw_token, db)
+
+    sub = db.query(Submission).filter(Submission.id == submission_id).first()
+    if not sub:
+        raise HTTPException(404, "Không tìm thấy bài nộp.")
+
+    if sub.user_id != current_user.id and not current_user.is_admin:
+        raise HTTPException(403, "Bạn không có quyền xem nội dung bài nộp của thí sinh khác.")
+
+    sub_path = Path(sub.file_path) if sub.file_path else UPLOAD_DIR / f"sub_{sub.id}.csv"
+    if not sub_path.exists():
+        fallback = UPLOAD_DIR / f"sub_{sub.id}.csv"
+        if fallback.exists():
+            sub_path = fallback
+        else:
+            raise HTTPException(404, "File bài nộp không tồn tại trên hệ thống lưu trữ.")
+
+    content = sub_path.read_text(encoding="utf-8", errors="replace")
+    lines = [l.strip() for l in content.strip().split("\n") if l.strip()]
+    return {
+        "submission_id": sub.id,
+        "total_lines": len(lines),
+        "preview_lines": lines[:30],
+        "is_truncated": len(lines) > 30
+    }
 
 
 # ─── Leaderboard ──────────────────────────────────────────────────────────────
@@ -586,7 +760,7 @@ def leaderboard(
 def list_contests(db: Session = Depends(get_db)):
     contests = db.query(Contest).filter(Contest.is_public == True).all()
     out = []
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     for c in contests:
         out.append({
             "id": c.id,
@@ -806,9 +980,9 @@ async def admin_create_problem_auto_split(
         ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
         max_submissions_per_day=max_submissions_per_day,
         public_ratio=max(0.1, min(0.9, public_ratio)),
-        train_file=str(train_path),
-        test_file=str(test_path),
-        answer_file=str(ans_path),
+        train_file=f"{code}/train.csv",
+        test_file=f"{code}/X_test.csv",
+        answer_file=f"{code}/y_answer.csv",
         is_active=True
     )
     db.add(prob)
@@ -896,9 +1070,9 @@ async def admin_create_problem_manual(
         ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
         max_submissions_per_day=max_submissions_per_day,
         public_ratio=max(0.1, min(0.9, public_ratio)),
-        train_file=str(train_path),
-        test_file=str(test_path),
-        answer_file=str(ans_path),
+        train_file=f"{code}/train.csv",
+        test_file=f"{code}/X_test.csv",
+        answer_file=f"{code}/y_answer.csv",
         is_active=True
     )
     db.add(prob)
@@ -919,10 +1093,18 @@ async def admin_create_problem_manual(
 @app.get("/api/admin/problems/{code}/export-dataset", tags=["admin"])
 def admin_export_dataset(
     code: str,
-    admin: User = Depends(admin_required),
+    token: Optional[str] = Query(None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     db: Session = Depends(get_db)
 ):
     """Đóng gói và tải về file ZIP chứa trọn bộ dataset của bài tập cho Admin kiểm tra."""
+    raw_token = credentials.credentials if credentials else token
+    if not raw_token:
+        raise HTTPException(401, "Cần đăng nhập với quyền Admin để tải trọn bộ dataset.")
+    admin = get_current_user(raw_token, db)
+    if not admin.is_admin:
+        raise HTTPException(403, "Chỉ quản trị viên mới có quyền tải trọn bộ dataset.")
+
     prob_dir = DATASET_DIR / code
     if not prob_dir.exists():
         raise HTTPException(404, f"Không tìm thấy thư mục dataset của bài {code}")
@@ -959,7 +1141,7 @@ def admin_list_users(
 ):
     """Lấy danh sách tất cả người dùng kèm số bài nộp và thời hạn sử dụng."""
     users = db.query(User).order_by(User.id.desc()).all()
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     out = []
     for u in users:
         sub_count = db.query(Submission).filter(Submission.user_id == u.id).count()
@@ -989,7 +1171,7 @@ def admin_batch_generate_users(
     count = max(1, min(200, data.count))
     prefix = data.prefix.strip().lower() or "contestant"
     
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     if data.expiry_mode == "3_months":
         expires_at = now + timedelta(days=90)
     elif data.expiry_mode == "days":
@@ -1113,7 +1295,7 @@ def admin_export_excel(
     wb.save(output)
     output.seek(0)
     
-    filename = f"tai_khoan_aijudge_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    filename = f"tai_khoan_aijudge_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}.xlsx"
     return StreamingResponse(
         output,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1147,7 +1329,7 @@ def admin_cleanup_expired_users(
     db: Session = Depends(get_db)
 ):
     """Tự động dọn dẹp (xóa) toàn bộ các tài khoản đã quá hạn sử dụng."""
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     expired_users = db.query(User).filter(
         User.expires_at.isnot(None),
         User.expires_at < now,

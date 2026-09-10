@@ -7,6 +7,7 @@ import ProblemsPage from './pages/ProblemsPage';
 import ProblemPage from './pages/ProblemPage';
 import SubmissionsPage from './pages/SubmissionsPage';
 import ContestsPage from './pages/ContestsPage';
+import ContestDetailPage from './pages/ContestDetailPage';
 import { LoginPage, RegisterPage } from './pages/AuthPages';
 import AdminProblemsPage from './pages/AdminProblemsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
@@ -37,6 +38,8 @@ function AppLayout() {
         <Route path="/problems/:code/rank" element={<ProblemPage />} />
         <Route path="/submissions" element={<SubmissionsPage />} />
         <Route path="/contests" element={<ContestsPage />} />
+        <Route path="/contests/:id" element={<ContestDetailPage />} />
+        <Route path="/contest/:id" element={<ContestDetailPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/admin" element={<AdminProblemsPage />} />

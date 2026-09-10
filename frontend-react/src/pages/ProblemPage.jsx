@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams } from 'react-router-dom';
 import { API, timeAgo, formatDate, getScoreLevel, formatScore } from '../api';
 import { useAuth } from '../AuthContext';
 import { PROBLEM_METADATA } from '../problemData';
@@ -207,7 +207,17 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
         </div>
       </div>
 
-      {/* 2. Download Datasets Box */}
+      {/* 2. Action Button — nộp bài */}
+      <button
+        type="button"
+        onClick={() => onTabSelect('submit')}
+        className="btn btn-primary"
+        style={{ width: '100%', padding: '9px 12px', fontSize: '0.88rem', fontWeight: 700 }}
+      >
+        Nộp bài dự đoán
+      </button>
+
+      {/* 3. Download Datasets Box */}
       <div className="sidebox">
         <h3>Tập dữ liệu</h3>
         <div className="sidebox-content" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}>
@@ -246,26 +256,104 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
         </div>
       </div>
 
-      {/* 3. Score Scale Guidelines */}
+      {/* 3. Output Format Box */}
+      {(() => {
+        const targetCol = meta?.target_column || '(cột dự đoán)';
+        const testRows = meta?.files?.find(f => f.name === 'X_test.csv')?.rows;
+        const m = (problem.metric || '').toLowerCase();
+        const isRegression = m.includes('rmse') || m.includes('mae');
+        const isAuc = m.includes('auc');
+        const validValues = isRegression
+          ? 'Số thực (float), ví dụ: 24.5'
+          : isAuc
+          ? '0 hoặc 1 (nhị phân)'
+          : problem.problem_type === 'nlp'
+          ? 'positive / neutral / negative'
+          : '0 hoặc 1 (nhị phân)';
+
+        return (
+          <div className="sidebox" style={{ border: '1px solid rgba(91,155,213,0.35)', boxShadow: '0 0 10px rgba(91,155,213,0.08)' }}>
+            <h3 style={{ color: '#5b9bd5' }}>Định dạng nộp bài</h3>
+            <div className="sidebox-content" style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+
+              {/* File name */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Tên file</span>
+                <code style={{ background: 'rgba(91,155,213,0.12)', color: '#5b9bd5', padding: '2px 7px', borderRadius: 3, fontWeight: 700 }}>predictions.csv</code>
+              </div>
+
+              {/* Column */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Tên cột</span>
+                <code style={{ background: 'rgba(0,204,102,0.1)', color: '#00cc66', padding: '2px 7px', borderRadius: 3, fontWeight: 700 }}>{targetCol}</code>
+              </div>
+
+              {/* Row count */}
+              {testRows && (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.82rem' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Số dòng</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, color: '#ffaa00' }}>{testRows} dòng</span>
+                </div>
+              )}
+
+              {/* Valid values */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.82rem', gap: 6 }}>
+                <span style={{ color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Giá trị hợp lệ</span>
+                <span style={{ fontFamily: 'monospace', color: 'var(--text-secondary)', textAlign: 'right', fontSize: '0.78rem' }}>{validValues}</span>
+              </div>
+
+              {/* Visual preview */}
+              <div style={{ background: '#141414', border: '1px solid var(--border-secondary)', borderRadius: 4, padding: '8px 10px', fontFamily: 'monospace', fontSize: '0.78rem', color: '#dcdcdc', lineHeight: 1.7 }}>
+                <span style={{ color: '#00cc66', fontWeight: 700 }}>{targetCol}</span>{'\n'}
+                {isRegression ? (
+                  <>24.5{'\n'}18.2{'\n'}33.0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : problem.problem_type === 'nlp' ? (
+                  <>positive{'\n'}neutral{'\n'}negative{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : (
+                  <>1{'\n'}0{'\n'}0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                )}
+              </div>
+
+              {/* Download sample button */}
+              {user ? (
+                <a
+                  href={`${API.base}/api/problems/${code}/download/sample`}
+                  className="btn btn-primary"
+                  style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem', background: 'rgba(91,155,213,0.18)', border: '1px solid rgba(91,155,213,0.45)', color: '#5b9bd5', fontWeight: 700 }}
+                  download="sample_submission.csv"
+                >
+                  Tải sample_submission.csv
+                </a>
+              ) : (
+                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+                  <Link to="/login" style={{ color: '#5b9bd5' }}>Đăng nhập</Link> để tải file mẫu
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* 4. Score Scale Guidelines */}
       <div className="sidebox">
         <h3>Thang điểm màu</h3>
         <div className="sidebox-content" style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(0, 204, 102, 0.08)', borderRadius: 3 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00cc66' }}>🟢 Cao</span>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00cc66' }}>Cao</span>
             <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#00cc66' }}>
               {isRegression ? '≤ 3.0' : '≥ 80.0%'}
             </span>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 170, 0, 0.08)', borderRadius: 3 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffaa00' }}>🟡 Vừa</span>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffaa00' }}>Vừa</span>
             <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ffaa00' }}>
               {isRegression ? '3.0 - 6.0' : '50% - 80%'}
             </span>
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 68, 68, 0.08)', borderRadius: 3 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ff4444' }}>🔴 Thấp</span>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ff4444' }}>Thấp</span>
             <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ff4444' }}>
               {isRegression ? '> 6.0' : '< 50.0%'}
             </span>
@@ -273,15 +361,6 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
         </div>
       </div>
 
-      {/* 4. Action Button */}
-      <button
-        type="button"
-        onClick={() => onTabSelect('submit')}
-        className="btn btn-primary"
-        style={{ width: '100%', padding: '9px 12px', fontSize: '0.88rem', fontWeight: 700 }}
-      >
-        Nộp bài dự đoán
-      </button>
     </div>
   );
 }
@@ -720,6 +799,10 @@ function SubmissionResultBanner({ result, metric }) {
 // ===== Main Problem Page Component =====
 export default function ProblemPage() {
   const { code } = useParams();
+  const [searchParams] = useSearchParams();
+  const contestId = searchParams.get('contest_id');
+  const [contestInfo, setContestInfo] = useState(null);
+
   const { user, token } = useAuth();
   const [problem, setProblem] = useState(null);
   const [activeTab, setActiveTab] = useState('statement');
@@ -731,8 +814,6 @@ export default function ProblemPage() {
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [mySubmissions, setMySubmissions] = useState([]);
-  const [leaderboard, setLeaderboard] = useState([]);
-  const [lbType, setLbType] = useState('public');
   const fileRef = useRef();
 
   // Preview Modal State
@@ -770,10 +851,10 @@ export default function ProblemPage() {
   }, [code, user, token]);
 
   useEffect(() => {
-    API.getLeaderboard(code, lbType).then(data => {
-      setLeaderboard(data.entries || []);
-    }).catch(() => {});
-  }, [code, lbType]);
+    if (contestId) {
+      API.getContest(contestId).then(setContestInfo).catch(() => setContestInfo(null));
+    }
+  }, [contestId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -782,6 +863,7 @@ export default function ProblemPage() {
     try {
       const fd = new FormData();
       if (desc) fd.append('description', desc);
+      if (contestId) fd.append('contest_id', contestId);
       if (submitMode === 'file' && file) fd.append('file', file);
       else fd.append('text', text);
       const res = await API.submitProblem(code, fd, token);
@@ -808,11 +890,51 @@ export default function ProblemPage() {
     { id: 'data', label: 'Dữ liệu' },
     { id: 'submit', label: 'Nộp bài' },
     { id: 'mysubmissions', label: `Bài nộp của tôi (${mySubmissions.length})` },
-    { id: 'leaderboard', label: 'Bảng xếp hạng' },
   ];
 
   return (
     <div id="page-container">
+      {/* Contest Context Banner if accessing from contest */}
+      {contestId && (
+        <div style={{
+          marginBottom: 14,
+          padding: '10px 16px',
+          background: 'rgba(91, 155, 213, 0.1)',
+          border: '1px solid rgba(91, 155, 213, 0.35)',
+          borderRadius: 4,
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <span style={{
+              background: '#5b9bd5',
+              color: '#fff',
+              padding: '2px 8px',
+              borderRadius: 3,
+              fontSize: '0.75rem',
+              fontWeight: 700
+            }}>
+              KỲ THI
+            </span>
+            <span style={{ color: 'var(--text-primary)', fontSize: '0.88rem' }}>
+              Bạn đang làm bài trong kỳ thi: <strong>{contestInfo ? contestInfo.name : `#${contestId}`}</strong>
+            </span>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+              • Kết quả nộp sẽ tính vào Bảng xếp hạng kỳ thi
+            </span>
+          </div>
+          <Link
+            to={`/contests/${contestId}`}
+            className="btn btn-primary"
+            style={{ padding: '4px 14px', fontSize: '0.8rem', whiteSpace: 'nowrap', textDecoration: 'none' }}
+          >
+            ← Xem bảng xếp hạng kỳ thi
+          </Link>
+        </div>
+      )}
+
       <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
         
         {/* === LEFT COLUMN: Problem Sidebar Specs & Actions === */}
@@ -926,8 +1048,100 @@ export default function ProblemPage() {
 
               {/* === 3. SUBMIT TAB === */}
               {activeTab === 'submit' && (
-                <div>
+                <div style={{ position: 'relative' }}>
                   {result && <SubmissionResultBanner result={result} metric={problem.metric} />}
+
+                  {/* ===== LOADING OVERLAY ===== */}
+                  {submitting && (
+                    <div style={{
+                      position: 'absolute', inset: 0, zIndex: 10,
+                      background: 'rgba(15,15,15,0.92)',
+                      backdropFilter: 'blur(4px)',
+                      borderRadius: 6,
+                      display: 'flex', flexDirection: 'column',
+                      alignItems: 'center', justifyContent: 'center',
+                      gap: 24, padding: 40, minHeight: 300,
+                    }}>
+                      {/* Big spinner */}
+                      <div style={{ position: 'relative', width: 72, height: 72 }}>
+                        <div style={{
+                          position: 'absolute', inset: 0,
+                          border: '4px solid rgba(91,155,213,0.15)',
+                          borderTopColor: '#5b9bd5',
+                          borderRadius: '50%',
+                          animation: 'spin 0.9s linear infinite'
+                        }} />
+                        <div style={{
+                          position: 'absolute', inset: 10,
+                          border: '3px solid rgba(0,204,102,0.15)',
+                          borderTopColor: '#00cc66',
+                          borderRadius: '50%',
+                          animation: 'spin 1.4s linear infinite reverse'
+                        }} />
+                        <div style={{
+                          position: 'absolute', inset: 0,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                          fontSize: '1.5rem'
+                        }}><span style={{ fontSize: '1.4rem', opacity: 0.6 }}>⚙</span></div>
+                      </div>
+
+                      {/* Title */}
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
+                          Đang chấm bài...
+                        </div>
+                        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                          Hệ thống đang tính điểm, vui lòng đừng đóng trang
+                        </div>
+                      </div>
+
+                      {/* Step indicators */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, width: '100%', maxWidth: 280 }}>
+                        {[
+                          { icon: '1', label: 'Đang tải file lên server', done: true },
+                          { icon: '2', label: 'Đang phân tích & chấm điểm', done: false, active: true },
+                          { icon: '3', label: 'Cập nhật leaderboard', done: false },
+                        ].map((step, i) => (
+                          <div key={i} style={{
+                            display: 'flex', alignItems: 'center', gap: 12,
+                            padding: '8px 14px', borderRadius: 6,
+                            background: step.active
+                              ? 'rgba(91,155,213,0.12)'
+                              : step.done
+                              ? 'rgba(0,204,102,0.08)'
+                              : 'rgba(255,255,255,0.03)',
+                            border: `1px solid ${
+                              step.active ? 'rgba(91,155,213,0.3)'
+                              : step.done ? 'rgba(0,204,102,0.2)'
+                              : 'rgba(255,255,255,0.06)'
+                            }`,
+                            transition: 'all 0.3s'
+                          }}>
+                            <span style={{ fontSize: '1rem' }}>
+                              {step.done ? '✓' : step.active ? (
+                                <span style={{
+                                  display: 'inline-block',
+                                  width: 14, height: 14,
+                                  border: '2px solid rgba(91,155,213,0.3)',
+                                  borderTopColor: '#5b9bd5',
+                                  borderRadius: '50%',
+                                  animation: 'spin 0.7s linear infinite',
+                                  verticalAlign: 'middle'
+                                }} />
+                              ) : step.icon}
+                            </span>
+                            <span style={{
+                              fontSize: '0.83rem',
+                              color: step.active ? '#5b9bd5' : step.done ? '#00cc66' : 'var(--text-muted)',
+                              fontWeight: step.active ? 600 : 400
+                            }}>
+                              {step.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   {!user ? (
                     <div style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
                       Vui lòng <Link to="/login" style={{ color: '#5b9bd5', fontWeight: 600 }}>đăng nhập</Link> để nộp bài.
@@ -1020,9 +1234,23 @@ export default function ProblemPage() {
                         type="submit"
                         disabled={submitting || (submitMode === 'file' ? !file : !text.trim())}
                         className="btn btn-primary"
-                        style={{ minWidth: 140, padding: '8px 18px', fontSize: '0.9rem' }}
+                        style={{
+                          minWidth: 160, padding: '9px 20px', fontSize: '0.9rem', fontWeight: 700,
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                          opacity: submitting ? 0.85 : 1, transition: 'opacity 0.2s'
+                        }}
                       >
-                        {submitting ? 'Đang chấm điểm...' : 'Nộp bài dự đoán'}
+                        {submitting ? (
+                          <>
+                            <span style={{
+                              width: 16, height: 16, border: '2px solid rgba(255,255,255,0.3)',
+                              borderTopColor: '#fff', borderRadius: '50%',
+                              display: 'inline-block',
+                              animation: 'spin 0.7s linear infinite'
+                            }} />
+                            Đang xử lý...
+                          </>
+                        ) : 'Nộp bài dự đoán'}
                       </button>
                     </form>
                   )}
@@ -1103,76 +1331,6 @@ export default function ProblemPage() {
                       </tbody>
                     </table>
                   )}
-                </div>
-              )}
-
-              {/* === 5. LEADERBOARD TAB === */}
-              {activeTab === 'leaderboard' && (
-                <div>
-                  <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                    {['public', 'private'].map(t => (
-                      <button
-                        key={t}
-                        onClick={() => setLbType(t)}
-                        className={`btn ${lbType === t ? 'btn-primary' : ''}`}
-                        style={{ padding: '5px 14px', fontSize: '0.85rem' }}
-                      >
-                        {t === 'public' ? 'Bảng Public (30% test set)' : 'Bảng Private (70% test set)'}
-                      </button>
-                    ))}
-                  </div>
-
-                  {lbType === 'private' && (
-                    <div style={{ marginBottom: 12, padding: '10px 14px', background: 'rgba(255,170,0,0.08)', border: '1px solid #ffaa0044', borderRadius: 4, fontSize: '0.85rem', color: '#ffaa00' }}>
-                      Bảng Private dùng để chống Overfitting và chỉ công bố sau khi kết thúc đợt chấm / cuộc thi.
-                    </div>
-                  )}
-
-                  <table className="table striped rank-table">
-                    <thead>
-                      <tr>
-                        <th style={{ width: 50, textAlign: 'center' }}>#</th>
-                        <th>Thí sinh</th>
-                        <th style={{ textAlign: 'center' }}>Điểm cao nhất ({problem.metric?.toUpperCase()})</th>
-                        <th style={{ textAlign: 'center' }}>Mức điểm</th>
-                        <th style={{ textAlign: 'center' }}>Số lượt nộp</th>
-                        <th style={{ textAlign: 'right' }}>Lần nộp cuối</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leaderboard.length === 0 ? (
-                        <tr><td colSpan={6} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>Chưa có bài nộp nào cho bảng xếp hạng này.</td></tr>
-                      ) : leaderboard.map((entry, i) => {
-                        const sl = getScoreLevel(entry.best_score, problem.metric);
-                        return (
-                          <tr key={entry.rank}>
-                            <td style={{ textAlign: 'center', fontWeight: 700, color: i === 0 ? '#ffd700' : i === 1 ? '#c0c0c0' : i === 2 ? '#cd7f32' : 'var(--text-muted)' }}>
-                              {entry.rank}
-                            </td>
-                            <td><span className="rate-none"><a href="#">{entry.username}</a></span></td>
-                            <td style={{ textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.98rem', color: sl.color }}>
-                              {formatScore(entry.best_score, problem.metric)}
-                            </td>
-                            <td style={{ textAlign: 'center' }}>
-                              <span style={{
-                                fontSize: '0.72rem',
-                                padding: '1px 6px',
-                                borderRadius: 3,
-                                background: `${sl.color}22`,
-                                color: sl.color,
-                                fontWeight: 600,
-                                border: `1px solid ${sl.color}44`
-                              }}>
-                                {sl.label}
-                              </span>
-                            </td>
-                            <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{entry.submission_count}</td>
-                            <td style={{ textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8rem' }}>{timeAgo(entry.last_submission)}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
                 </div>
               )}
             </div>

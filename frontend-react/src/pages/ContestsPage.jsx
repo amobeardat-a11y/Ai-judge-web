@@ -6,35 +6,69 @@ function ContestCard({ contest }) {
   const status = contestStatus(contest);
   const start = new Date(contest.start_time);
   const end = new Date(contest.end_time);
+  const [open, setOpen] = React.useState(false);
 
-  const statusLabel = {
-    ongoing: <span className="contest-status-ongoing">● Đang diễn ra</span>,
-    upcoming: <span className="contest-status-upcoming">◷ Sắp diễn ra</span>,
-    ended: <span className="contest-status-ended">✓ Đã kết thúc</span>,
-  }[status];
+  const statusStyle = {
+    ongoing:  { label: 'Đang diễn ra', color: '#00cc66', bg: 'rgba(0,204,102,0.1)' },
+    upcoming: { label: 'Sắp diễn ra',  color: '#5b9bd5', bg: 'rgba(91,155,213,0.1)' },
+    ended:    { label: 'Đã kết thúc',  color: '#666',    bg: 'rgba(255,255,255,0.04)' },
+  }[status] || {};
 
-  const duration = Math.round((end - start) / 3600000);
+  const daysLeft = Math.ceil((end - Date.now()) / 86400000);
+  const problems = contest.problems || [];
 
   return (
     <div style={{
-      background: 'var(--bg-sidebox)', border: '1px solid var(--border-primary)', borderRadius: 4,
-      marginBottom: 10, overflow: 'hidden',
-      borderLeft: `3px solid ${status === 'ongoing' ? '#00cc66' : status === 'upcoming' ? '#5b9bd5' : '#555'}`,
+      background: 'var(--bg-sidebox)',
+      border: '1px solid var(--border-primary)',
+      borderRadius: 4, marginBottom: 12, overflow: 'hidden',
+      borderLeft: `3px solid ${statusStyle.color}`,
     }}>
-      <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border-secondary)' }}>
+      {/* Header */}
+      <div style={{ padding: '12px 16px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
-          <div>
-            <div style={{ fontWeight: 600, fontSize: '0.95rem', marginBottom: 3 }}>
-              <Link to={`/contest/${contest.id}`}>{contest.name}</Link>
+          <div style={{ flex: 1 }}>
+            <Link
+              to={`/contests/${contest.id}`}
+              style={{
+                textDecoration: 'none',
+                color: 'var(--text-primary)',
+                display: 'inline-block'
+              }}
+            >
+              <div style={{ fontWeight: 700, fontSize: '1.05rem', marginBottom: 4, color: '#5b9bd5', cursor: 'pointer' }}>
+                {contest.name}
+              </div>
+            </Link>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+              {contest.description?.split('\n')[0]?.replace(/^#+\s*/, '') || ''}
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{contest.description}</div>
           </div>
-          <div style={{ textAlign: 'right', flexShrink: 0 }}>
-            {statusLabel}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+            <span style={{
+              fontSize: '0.73rem', fontWeight: 700, padding: '3px 10px', borderRadius: 3,
+              background: statusStyle.bg, color: statusStyle.color, whiteSpace: 'nowrap'
+            }}>
+              {statusStyle.label}
+            </span>
+            <Link
+              to={`/contests/${contest.id}`}
+              className="btn btn-primary"
+              style={{ padding: '4px 12px', fontSize: '0.8rem', fontWeight: 600, textDecoration: 'none' }}
+            >
+              Vào kỳ thi →
+            </Link>
           </div>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', padding: '8px 14px', gap: 10, fontSize: '0.8rem' }}>
+
+      {/* Time info */}
+      <div style={{
+        display: 'grid', gridTemplateColumns: '1fr 1fr 1fr',
+        padding: '8px 16px', gap: 10, fontSize: '0.8rem',
+        borderTop: '1px solid var(--border-secondary)',
+        background: 'rgba(0,0,0,0.15)'
+      }}>
         <div>
           <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>Bắt đầu</div>
           <div style={{ fontFamily: 'monospace' }}>{start.toLocaleDateString('vi')}</div>
@@ -46,24 +80,60 @@ function ContestCard({ contest }) {
           <div style={{ fontFamily: 'monospace', fontSize: '0.75rem', color: 'var(--text-muted)' }}>{end.toLocaleTimeString('vi')}</div>
         </div>
         <div>
-          <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>Thời lượng</div>
-          <div style={{ fontFamily: 'monospace' }}>{duration}h</div>
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{contest.problem_count} bài</div>
+          <div style={{ color: 'var(--text-muted)', marginBottom: 2 }}>Còn lại</div>
+          <div style={{ fontFamily: 'monospace', color: status === 'ongoing' ? '#00cc66' : 'var(--text-muted)' }}>
+            {status === 'ongoing' ? `${daysLeft} ngày` : status === 'ended' ? '—' : `${daysLeft} ngày`}
+          </div>
+          <div style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>{problems.length} bài thi</div>
         </div>
       </div>
-      {status === 'ongoing' && (
-        <div style={{ padding: '6px 14px', borderTop: '1px solid var(--border-secondary)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            Kết thúc: {end.toLocaleDateString('vi')} {end.toLocaleTimeString('vi')}
-          </span>
-          <Link to={`/contest/${contest.id}`} className="btn btn-primary" style={{ padding: '3px 10px', fontSize: '0.8rem' }}>
-            Tham gia →
-          </Link>
+
+      {/* Problems list */}
+      {problems.length > 0 && (
+        <div style={{ borderTop: '1px solid var(--border-secondary)' }}>
+          <button
+            type="button"
+            onClick={() => setOpen(o => !o)}
+            style={{
+              width: '100%', padding: '7px 16px', background: 'none', border: 'none',
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              cursor: 'pointer', fontSize: '0.82rem', color: 'var(--text-secondary)'
+            }}
+          >
+            <span>Danh sách bài thi ({problems.length})</span>
+            <span style={{ fontSize: '0.7rem' }}>{open ? '▲' : '▼'}</span>
+          </button>
+          {open && (
+            <div style={{ borderTop: '1px solid var(--border-secondary)' }}>
+              {problems.map((p, i) => (
+                <div key={p.code} style={{
+                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                  padding: '8px 16px', fontSize: '0.84rem',
+                  borderBottom: i < problems.length - 1 ? '1px solid var(--border-secondary)' : 'none',
+                  background: 'rgba(0,0,0,0.1)'
+                }}>
+                  <div>
+                    <span style={{ fontFamily: 'monospace', color: '#5b9bd5', fontWeight: 700, marginRight: 10 }}>{p.code}</span>
+                    <span style={{ color: 'var(--text-primary)' }}>{p.name}</span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexShrink: 0 }}>
+                    <code style={{ fontSize: '0.73rem', background: 'rgba(255,255,255,0.06)', padding: '2px 6px', borderRadius: 3, color: 'var(--text-muted)' }}>
+                      {p.metric?.toUpperCase()}
+                    </code>
+                    <Link to={`/problems/${p.code}?contest_id=${contest.id}`} className="btn btn-primary" style={{ padding: '3px 12px', fontSize: '0.78rem' }}>
+                      Làm bài
+                    </Link>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
+
 
 export default function ContestsPage() {
   const [filter, setFilter] = useState('all'); // all | ongoing | upcoming | ended

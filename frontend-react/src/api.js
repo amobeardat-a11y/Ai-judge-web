@@ -78,6 +78,32 @@ export const API = {
     }
   },
 
+  async getContest(id) {
+    const r = await fetch(`${API_BASE}/api/contests/${id}`);
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không tìm thấy thông tin kỳ thi');
+    return r.json();
+  },
+
+  async getContestLeaderboard(id, type = 'public') {
+    try {
+      const r = await fetch(`${API_BASE}/api/contests/${id}/leaderboard?type=${type}`);
+      return r.json();
+    } catch {
+      return { entries: [], type, problems: [] };
+    }
+  },
+
+  async getContestSubmissions(id, token) {
+    try {
+      const r = await fetch(`${API_BASE}/api/contests/${id}/submissions`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      return r.json();
+    } catch {
+      return [];
+    }
+  },
+
   async getTopUsers() {
     try {
       const r = await fetch(`${API_BASE}/api/top-users`);

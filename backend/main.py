@@ -418,22 +418,31 @@ def _resolve_dataset_path(file_path_str: str) -> Path:
 @app.get("/api/problems/{code}/download/{file_type}", tags=["problems"])
 def download_dataset(
     code: str,
-    file_type: str,  # train | test
+    file_type: str,  # train | test | sample
     db: Session = Depends(get_db)
 ):
     p = db.query(Problem).filter(Problem.code == code).first()
     if not p:
         raise HTTPException(404, "Không tìm thấy bài tập")
 
-    file_map = {"train": p.train_file, "test": p.test_file}
-    if file_type not in file_map:
-        raise HTTPException(400, "Loại file không hợp lệ (chọn train hoặc test)")
+    # Derive sample_submission path from answer_file location
+    answer_path = _resolve_dataset_path(p.answer_file) if p.answer_file else None
+    sample_path = (answer_path.parent / "sample_submission.csv") if answer_path else None
 
-    path = _resolve_dataset_path(file_map[file_type])
-    if not path.exists():
+    file_map = {
+        "train": _resolve_dataset_path(p.train_file),
+        "test": _resolve_dataset_path(p.test_file),
+        "sample": sample_path,
+    }
+    if file_type not in file_map:
+        raise HTTPException(400, "Loại file không hợp lệ (chọn train, test hoặc sample)")
+
+    path = file_map[file_type]
+    if not path or not path.exists():
         raise HTTPException(404, "File chưa có sẵn trên hệ thống.")
 
-    return FileResponse(path, filename=f"{code}_{file_type}.csv", media_type="text/csv")
+    filename_map = {"train": "train.csv", "test": "X_test.csv", "sample": "sample_submission.csv"}
+    return FileResponse(path, filename=filename_map[file_type], media_type="text/csv")
 
 
 # ─── Submissions ──────────────────────────────────────────────────────
@@ -453,12 +462,32 @@ async def submit(
     file: Optional[UploadFile] = File(None),
     text: Optional[str] = Form(None),
     description: str = Form(""),
+    contest_id: Optional[int] = Form(None),
     db: Session = Depends(get_db),
     user: User = Depends(auth_required)
 ):
     problem = db.query(Problem).filter(Problem.code == code, Problem.is_active == True).first()
     if not problem:
         raise HTTPException(404, "Không tìm thấy bài tập")
+
+    # If contest_id is provided, validate contest
+    contest = None
+    if contest_id is not None:
+        contest = db.query(Contest).filter(Contest.id == contest_id).first()
+        if not contest:
+            raise HTTPException(404, "Không tìm thấy kỳ thi này.")
+        in_contest = db.query(ContestProblem).filter(
+            ContestProblem.contest_id == contest.id,
+            ContestProblem.problem_id == problem.id
+        ).first()
+        if not in_contest:
+            raise HTTPException(400, "Bài tập này không nằm trong kỳ thi chỉ định.")
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        if not user.is_admin:
+            if now < contest.start_time:
+                raise HTTPException(400, "Kỳ thi chưa bắt đầu.")
+            if now > contest.end_time:
+                raise HTTPException(400, "Kỳ thi đã kết thúc.")
 
     # Check daily limit
     today_count = _count_today_submissions(db, user.id, problem.id)
@@ -487,6 +516,7 @@ async def submit(
     submission = Submission(
         user_id=user.id,
         problem_id=problem.id,
+        contest_id=contest.id if contest else None,
         description=description,
         status="scoring"
     )
@@ -505,6 +535,8 @@ async def submit(
         public_ratio=problem.public_ratio,
         submission_id=submission.id,
         user_id=user.id,
+        problem_id=problem.id,
+        is_contest=bool(contest),
     )
 
     if result["status"] == "error":
@@ -762,6 +794,16 @@ def list_contests(db: Session = Depends(get_db)):
     out = []
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     for c in contests:
+        problems_info = []
+        for cp in sorted(c.problems, key=lambda x: x.order):
+            p = cp.problem
+            if p and p.is_active:
+                problems_info.append({
+                    "code": p.code,
+                    "name": p.name,
+                    "metric": p.metric,
+                    "problem_type": p.problem_type,
+                })
         out.append({
             "id": c.id,
             "name": c.name,
@@ -769,7 +811,220 @@ def list_contests(db: Session = Depends(get_db)):
             "start_time": c.start_time.isoformat(),
             "end_time": c.end_time.isoformat(),
             "problem_count": len(c.problems),
-            "status": "active" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
+            "problems": problems_info,
+            "status": "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
+        })
+    return out
+
+
+@app.get("/api/contests/{contest_id}", tags=["contests"])
+def get_contest(contest_id: int, db: Session = Depends(get_db)):
+    c = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not c:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    problems_info = []
+    for cp in sorted(c.problems, key=lambda x: x.order):
+        p = cp.problem
+        if p:
+            problems_info.append({
+                "id": p.id,
+                "code": p.code,
+                "name": p.name,
+                "description": p.description,
+                "metric": p.metric,
+                "problem_type": p.problem_type,
+                "ac_threshold": p.ac_threshold,
+                "max_submissions_per_day": p.max_submissions_per_day,
+                "is_active": p.is_active
+            })
+    
+    contest_prob_ids = [cp.problem_id for cp in c.problems]
+    subs_q = db.query(Submission).filter(
+        (Submission.contest_id == c.id) |
+        (
+            Submission.problem_id.in_(contest_prob_ids) &
+            (Submission.created_at >= c.start_time) &
+            (Submission.created_at <= c.end_time)
+        )
+    )
+    total_submissions = subs_q.count()
+    user_ids = [r[0] for r in subs_q.with_entities(Submission.user_id).distinct().all()]
+
+    return {
+        "id": c.id,
+        "name": c.name,
+        "description": c.description,
+        "start_time": c.start_time.isoformat(),
+        "end_time": c.end_time.isoformat(),
+        "is_public": c.is_public,
+        "private_revealed": c.private_revealed,
+        "status": "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended"),
+        "problems": problems_info,
+        "problem_count": len(problems_info),
+        "participant_count": len(user_ids),
+        "total_submissions": total_submissions
+    }
+
+
+@app.get("/api/contests/{contest_id}/leaderboard", tags=["contests"])
+def get_contest_leaderboard(
+    contest_id: int,
+    type: str = "public",  # public | private
+    db: Session = Depends(get_db)
+):
+    c = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not c:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+    
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    status_str = "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
+
+    metric_col = Submission.public_score if type == "public" else Submission.private_score
+
+    problems_list = []
+    prob_map = {}
+    for cp in sorted(c.problems, key=lambda x: x.order):
+        p = cp.problem
+        if p:
+            problems_list.append({
+                "id": p.id,
+                "code": p.code,
+                "name": p.name,
+                "metric": p.metric
+            })
+            prob_map[p.id] = p
+
+    contest_prob_ids = [p["id"] for p in problems_list]
+
+    # Query all valid submissions in contest
+    subs = db.query(Submission).filter(
+        (
+            (Submission.contest_id == c.id) |
+            (
+                Submission.problem_id.in_(contest_prob_ids) &
+                (Submission.created_at >= c.start_time) &
+                (Submission.created_at <= c.end_time)
+            )
+        ),
+        metric_col.isnot(None),
+        Submission.status != "error"
+    ).order_by(Submission.created_at.asc()).all()
+
+    # Aggregate per user
+    user_stats = {}
+    for s in subs:
+        uid = s.user_id
+        if uid not in user_stats:
+            user_stats[uid] = {
+                "user_id": uid,
+                "problem_scores": {},
+                "problem_submissions": {},
+                "total_submissions": 0,
+                "last_submission": s.created_at
+            }
+        
+        stat = user_stats[uid]
+        stat["total_submissions"] += 1
+        if not stat["last_submission"] or s.created_at > stat["last_submission"]:
+            stat["last_submission"] = s.created_at
+
+        prob = prob_map.get(s.problem_id)
+        if prob:
+            p_code = prob.code
+            m = (prob.metric or "accuracy").lower()
+            score = s.public_score if type == "public" else s.private_score
+            if score is not None:
+                stat["problem_submissions"][p_code] = stat["problem_submissions"].get(p_code, 0) + 1
+                if p_code not in stat["problem_scores"]:
+                    stat["problem_scores"][p_code] = score
+                else:
+                    curr = stat["problem_scores"][p_code]
+                    if m in ("rmse", "mae"):
+                        if score < curr:
+                            stat["problem_scores"][p_code] = score
+                    else:
+                        if score > curr:
+                            stat["problem_scores"][p_code] = score
+
+    entries = []
+    for uid, stat in user_stats.items():
+        u = db.query(User).filter(User.id == uid).first()
+        uname = u.username if u else f"User #{uid}"
+        
+        scores_arr = list(stat["problem_scores"].values())
+        overall = sum(scores_arr) / len(scores_arr) if scores_arr else 0.0
+
+        entries.append({
+            "user_id": uid,
+            "username": uname,
+            "problem_scores": stat["problem_scores"],
+            "overall_score": round(overall, 6),
+            "submission_count": stat["total_submissions"],
+            "last_submission": stat["last_submission"].isoformat() if stat["last_submission"] else None
+        })
+
+    all_metrics = [(p.get("metric") or "").lower() for p in problems_list]
+    is_all_regression = all_metrics and all(m in ("rmse", "mae") for m in all_metrics)
+
+    if is_all_regression:
+        entries.sort(key=lambda x: (x["overall_score"], -x["submission_count"]))
+    else:
+        entries.sort(key=lambda x: (-x["overall_score"], x["submission_count"]))
+
+    for rank, entry in enumerate(entries, 1):
+        entry["rank"] = rank
+
+    return {
+        "contest_id": c.id,
+        "contest_name": c.name,
+        "status": status_str,
+        "type": type,
+        "private_revealed": c.private_revealed,
+        "problems": problems_list,
+        "entries": entries,
+        "last_updated": datetime.now(timezone.utc).isoformat()
+    }
+
+
+@app.get("/api/contests/{contest_id}/submissions", tags=["contests"])
+def get_contest_submissions(
+    contest_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(auth_required)
+):
+    c = db.query(Contest).filter(Contest.id == contest_id).first()
+    if not c:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+
+    contest_prob_ids = [cp.problem_id for cp in c.problems]
+    prob_map = {cp.problem_id: cp.problem for cp in c.problems if cp.problem}
+
+    subs = db.query(Submission).filter(
+        Submission.user_id == user.id,
+        (
+            (Submission.contest_id == c.id) |
+            (
+                Submission.problem_id.in_(contest_prob_ids) &
+                (Submission.created_at >= c.start_time) &
+                (Submission.created_at <= c.end_time)
+            )
+        )
+    ).order_by(Submission.created_at.desc()).limit(100).all()
+
+    out = []
+    for s in subs:
+        p = prob_map.get(s.problem_id)
+        out.append({
+            "id": s.id,
+            "problem_code": p.code if p else f"#{s.problem_id}",
+            "problem_name": p.name if p else "Bài tập",
+            "metric": p.metric if p else "accuracy",
+            "description": s.description,
+            "public_score": s.public_score,
+            "private_score": s.private_score if (c.private_revealed or user.is_admin) else None,
+            "status": s.status,
+            "created_at": s.created_at.isoformat() if s.created_at else None
         })
     return out
 

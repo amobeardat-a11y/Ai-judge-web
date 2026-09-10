@@ -367,9 +367,13 @@ def score_submission(
     public_ratio: float,
     submission_id: int,
     user_id: int,
+    problem_id: int = 0,
+    is_contest: bool = False,
 ) -> dict:
     """
     Chấm 1 bài nộp với quy trình kiểm tra cấu trúc chặt chẽ và thông báo lỗi rõ ràng.
+    - is_contest=True: seed dựa trên submission_id + user_id (chống brute-force / dò test).
+    - is_contest=False: seed cố định theo problem_id (luyện tập bài tập: cùng file nộp luôn ra điểm giống hệt nhau).
     """
     try:
         # 1. Parse CSV ground truth và submission
@@ -417,7 +421,10 @@ def score_submission(
 
         # 6. Chia tập Public (30%) & Private (70%)
         n_total = n_truth
-        seed = _get_seed(submission_id, user_id)
+        if is_contest:
+            seed = _get_seed(submission_id, user_id)
+        else:
+            seed = _get_seed(problem_id, 0)
 
         pub_idx  = _get_public_indices(n_total, public_ratio, seed)
         priv_idx = _get_private_indices(n_total, public_ratio, seed)

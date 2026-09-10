@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg5" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#140f07"/>
+      <stop offset="50%" stop-color="#1f180d"/>
+      <stop offset="100%" stop-color="#0a0804"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ffcc00"/>
+      <stop offset="100%" stop-color="#ff6600"/>
+    </linearGradient>
+    <filter id="glow5" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#bg5)"/>
+  
+  <g opacity="0.10" stroke="#ffaa00" stroke-width="1">
+    <line x1="0" y1="135" x2="1200" y2="135"/>
+    <line x1="0" y1="270" x2="1200" y2="270"/>
+    <line x1="0" y1="405" x2="1200" y2="405"/>
+    <line x1="0" y1="540" x2="1200" y2="540"/>
+    <line x1="300" y1="0" x2="300" y2="675"/>
+    <line x1="600" y1="0" x2="600" y2="675"/>
+    <line x1="900" y1="0" x2="900" y2="675"/>
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="70" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="28" font-weight="800" fill="#ffcc00" letter-spacing="2">BOSTON HOUSING PRICE: REGRESSION ANALYSIS</text>
+  <text x="600" y="102" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="16" fill="#c4a572">CONTINUOUS VALUE PREDICTION (RMSE &amp; RESIDUAL LOSS OPTIMIZATION)</text>
+
+  <!-- Left: Real Estate Features -->
+  <rect x="70" y="150" width="320" height="450" rx="8" fill="#241a0e" stroke="#423018" stroke-width="1.5"/>
+  <text x="230" y="190" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="18" font-weight="700" fill="#ffcc00">KEY REAL ESTATE FEATURES</text>
+
+  <g transform="translate(95, 220)">
+    <rect width="270" height="60" rx="6" fill="#2d2113" stroke="#ffaa00" stroke-width="1"/>
+    <text x="20" y="28" font-family="'Source Sans Pro', sans-serif" font-size="14" font-weight="700" fill="#fff">RM: Average Rooms</text>
+    <text x="20" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#c4a572">Positive Correlation (+0.70)</text>
+    <text x="250" y="38" text-anchor="end" font-family="monospace" font-size="15" font-weight="bold" fill="#00ffaa">6.57</text>
+  </g>
+
+  <g transform="translate(95, 295)">
+    <rect width="270" height="60" rx="6" fill="#2d2113" stroke="#423018" stroke-width="1"/>
+    <text x="20" y="28" font-family="'Source Sans Pro', sans-serif" font-size="14" font-weight="700" fill="#fff">LSTAT: Lower Status Pop %</text>
+    <text x="20" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#c4a572">Negative Correlation (-0.74)</text>
+    <text x="250" y="38" text-anchor="end" font-family="monospace" font-size="15" font-weight="bold" fill="#ff4444">4.98%</text>
+  </g>
+
+  <g transform="translate(95, 370)">
+    <rect width="270" height="60" rx="6" fill="#2d2113" stroke="#423018" stroke-width="1"/>
+    <text x="20" y="28" font-family="'Source Sans Pro', sans-serif" font-size="14" font-weight="700" fill="#fff">PTRATIO: Pupil-Teacher Ratio</text>
+    <text x="20" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#c4a572">School district density</text>
+    <text x="250" y="38" text-anchor="end" font-family="monospace" font-size="15" font-weight="bold" fill="#ffaa00">15.3</text>
+  </g>
+
+  <g transform="translate(95, 445)">
+    <rect width="270" height="60" rx="6" fill="#2d2113" stroke="#423018" stroke-width="1"/>
+    <text x="20" y="28" font-family="'Source Sans Pro', sans-serif" font-size="14" font-weight="700" fill="#fff">CRIM: Per Capita Crime Rate</text>
+    <text x="20" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#c4a572">Neighborhood safety index</text>
+    <text x="250" y="38" text-anchor="end" font-family="monospace" font-size="15" font-weight="bold" fill="#00e5ff">0.027</text>
+  </g>
+
+  <g transform="translate(95, 520)">
+    <rect width="270" height="60" rx="6" fill="#2d2113" stroke="#423018" stroke-width="1"/>
+    <text x="20" y="28" font-family="'Source Sans Pro', sans-serif" font-size="14" font-weight="700" fill="#fff">NOX: Nitric Oxides Conc.</text>
+    <text x="20" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#c4a572">Environmental air quality</text>
+    <text x="250" y="38" text-anchor="end" font-family="monospace" font-size="15" font-weight="bold" fill="#ffcc00">0.538</text>
+  </g>
+
+  <!-- Right: Scatter Plot & Regression Line -->
+  <rect x="430" y="150" width="700" height="450" rx="8" fill="#241a0e" stroke="#423018" stroke-width="1.5"/>
+  <text x="780" y="190" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="18" font-weight="700" fill="#ffcc00">REGRESSION LINE &amp; RESIDUAL ERROR FIT</text>
+
+  <g transform="translate(480, 230)">
+    <!-- Axes -->
+    <line x1="50" y1="30" x2="50" y2="300" stroke="#735731" stroke-width="1.5"/>
+    <line x1="50" y1="300" x2="600" y2="300" stroke="#735731" stroke-width="1.5"/>
+
+    <text x="325" y="335" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="13" fill="#c4a572">Average Rooms per Dwelling (RM) / Combined Features (X)</text>
+    <text x="15" y="165" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="13" fill="#c4a572" transform="rotate(-90 15 165)">Median House Value ($1000s)</text>
+
+    <!-- Regression Fit Line -->
+    <line x1="70" y1="280" x2="560" y2="50" stroke="#ffaa00" stroke-width="3.5" filter="url(#glow5)"/>
+
+    <!-- Data points & Residual Lines -->
+    <!-- Point 1 -->
+    <line x1="120" y1="256" x2="120" y2="235" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="120" cy="235" r="5" fill="#00ffaa"/>
+    
+    <!-- Point 2 -->
+    <line x1="180" y1="228" x2="180" y2="245" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="180" cy="245" r="5" fill="#00ffaa"/>
+
+    <!-- Point 3 -->
+    <line x1="250" y1="195" x2="250" y2="180" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="250" cy="180" r="5" fill="#00ffaa"/>
+
+    <!-- Point 4 -->
+    <line x1="320" y1="162" x2="320" y2="190" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="320" cy="190" r="5" fill="#00ffaa"/>
+
+    <!-- Point 5 -->
+    <line x1="400" y1="125" x2="400" y2="110" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="400" cy="110" r="5" fill="#00ffaa"/>
+
+    <!-- Point 6 -->
+    <line x1="470" y1="92" x2="470" y2="80" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="470" cy="80" r="5" fill="#00ffaa"/>
+
+    <!-- Point 7 -->
+    <line x1="530" y1="64" x2="530" y2="90" stroke="#ff4444" stroke-dasharray="3" stroke-width="1.5"/>
+    <circle cx="530" cy="90" r="5" fill="#00ffaa"/>
+
+    <!-- RMSE Formula Card -->
+    <g transform="translate(380, 180)">
+      <rect width="210" height="90" rx="6" fill="#181108" stroke="#ffaa00" stroke-width="1.5"/>
+      <text x="105" y="25" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="12" font-weight="700" fill="#ffcc00">EVALUATION METRIC</text>
+      <text x="105" y="50" text-anchor="middle" font-family="monospace" font-size="13" fill="#00ffaa">RMSE = sqrt(Mean((y - ŷ)²))</text>
+      <text x="105" y="75" text-anchor="middle" font-family="monospace" font-size="14" font-weight="bold" fill="#ffaa00">Target: RMSE &lt; 3.50</text>
+    </g>
+  </g>
+</svg>

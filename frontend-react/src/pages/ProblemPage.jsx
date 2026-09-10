@@ -1,0 +1,1139 @@
+import React, { useEffect, useState, useRef } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { API, timeAgo, formatDate, getScoreLevel, formatScore } from '../api';
+import { useAuth } from '../AuthContext';
+import { PROBLEM_METADATA } from '../problemData';
+
+// ===== Inline Markdown Formatter =====
+function formatInlineMarkdown(text) {
+  if (!text) return '';
+  const parts = [];
+  let key = 0;
+  const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let match;
+  let lastIdx = 0;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push(text.substring(lastIdx, match.index));
+    }
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      parts.push(<strong key={key++} style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      parts.push(
+        <code key={key++} style={{
+          background: 'rgba(255, 255, 255, 0.08)',
+          color: '#5b9bd5',
+          padding: '2px 6px',
+          borderRadius: 3,
+          fontFamily: 'monospace',
+          fontSize: '0.86em',
+          border: '1px solid rgba(255, 255, 255, 0.12)'
+        }}>
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    lastIdx = regex.lastIndex;
+  }
+  if (lastIdx < text.length) {
+    parts.push(text.substring(lastIdx));
+  }
+  return parts.length > 0 ? parts : text;
+}
+
+// ===== Rich Markdown Block Renderer =====
+function RichMarkdown({ content }) {
+  if (!content) return null;
+
+  const lines = content.split('\n');
+  const elements = [];
+  let inCodeBlock = false;
+  let codeBuffer = [];
+  let codeLang = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+
+    if (line.trim().startsWith('```')) {
+      if (inCodeBlock) {
+        const codeText = codeBuffer.join('\n');
+        elements.push(
+          <div key={`code-${i}`} style={{
+            margin: '12px 0',
+            background: '#141414',
+            border: '1px solid var(--border-primary)',
+            borderRadius: 4,
+            overflow: 'hidden'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '4px 10px',
+              background: '#1a1a1a',
+              borderBottom: '1px solid var(--border-secondary)',
+              fontSize: '0.75rem',
+              color: 'var(--text-muted)'
+            }}>
+              <span>{codeLang || 'CSV / Text'}</span>
+              <button
+                type="button"
+                onClick={() => navigator.clipboard.writeText(codeText)}
+                style={{
+                  background: 'none', border: 'none', color: '#5b9bd5', cursor: 'pointer', fontSize: '0.75rem'
+                }}
+              >
+                Sao chép
+              </button>
+            </div>
+            <pre style={{
+              margin: 0,
+              padding: '10px 14px',
+              fontFamily: 'monospace',
+              fontSize: '0.85rem',
+              color: '#dcdcdc',
+              overflowX: 'auto',
+              lineHeight: 1.5
+            }}>
+              {codeText}
+            </pre>
+          </div>
+        );
+        codeBuffer = [];
+        inCodeBlock = false;
+      } else {
+        inCodeBlock = true;
+        codeLang = line.trim().slice(3);
+      }
+      continue;
+    }
+
+    if (inCodeBlock) {
+      codeBuffer.push(line);
+      continue;
+    }
+
+    if (line.startsWith('### ')) {
+      elements.push(
+        <div key={i} style={{
+          fontSize: '1.02rem',
+          fontWeight: 700,
+          color: 'var(--text-primary)',
+          marginTop: 20,
+          marginBottom: 8,
+          paddingBottom: 4,
+          borderBottom: '1px solid var(--border-secondary)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6
+        }}>
+          {formatInlineMarkdown(line.slice(4))}
+        </div>
+      );
+    } else if (line.startsWith('## ')) {
+      elements.push(
+        <h2 key={i} style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: 22, marginBottom: 10, color: '#5b9bd5' }}>
+          {formatInlineMarkdown(line.slice(3))}
+        </h2>
+      );
+    } else if (line.startsWith('# ')) {
+      elements.push(
+        <h1 key={i} style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: 24, marginBottom: 12, color: '#fff' }}>
+          {formatInlineMarkdown(line.slice(2))}
+        </h1>
+      );
+    } else if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('• ')) {
+      const itemText = line.replace(/^[-*•]\s+/, '');
+      elements.push(
+        <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 4, paddingLeft: 10, lineHeight: 1.6 }}>
+          <span style={{ color: '#5b9bd5', fontWeight: 'bold' }}>•</span>
+          <span style={{ color: 'var(--text-secondary)' }}>{formatInlineMarkdown(itemText)}</span>
+        </div>
+      );
+    } else if (line.trim() === '') {
+      elements.push(<div key={i} style={{ height: 8 }} />);
+    } else {
+      elements.push(
+        <p key={i} style={{ marginBottom: 6, lineHeight: 1.65, color: 'var(--text-secondary)' }}>
+          {formatInlineMarkdown(line)}
+        </p>
+      );
+    }
+  }
+
+  return <div style={{ fontSize: '0.9rem' }}>{elements}</div>;
+}
+
+// ===== Sidebar Left Component =====
+function ProblemSidebar({ problem, meta, user, onTabSelect }) {
+  const code = problem.code;
+  const m = (problem.metric || '').toLowerCase();
+  const isRegression = m.includes('rmse') || m.includes('mae');
+
+  return (
+    <div style={{ width: 280, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 1. Problem Specs Box */}
+      <div className="sidebox">
+        <h3>Thông số bài toán</h3>
+        <div className="sidebox-content" style={{ padding: '4px 0' }}>
+          {[
+            { label: 'Mã bài', value: problem.code, isMono: true },
+            { label: 'Loại bài toán', value: problem.problem_type?.toUpperCase() || 'CLASSIFICATION', isMono: false },
+            { label: 'Metric', value: problem.metric?.toUpperCase(), isMono: true },
+            { label: 'Giới hạn nộp', value: `${problem.max_submissions_per_day} lần/ngày`, isMono: false },
+            { label: 'Tập Public', value: '30%', isMono: true },
+            { label: 'Tập Private', value: '70%', isMono: true },
+          ].map((item, idx) => (
+            <div key={item.label} style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '7px 12px',
+              borderBottom: idx < 5 ? '1px solid var(--border-secondary)' : 'none',
+              fontSize: '0.84rem'
+            }}>
+              <span style={{ color: 'var(--text-muted)' }}>{item.label}</span>
+              <span style={{
+                fontFamily: item.isMono ? 'monospace' : 'inherit',
+                fontWeight: 700,
+                color: 'var(--text-primary)'
+              }}>
+                {item.value}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* 2. Download Datasets Box */}
+      <div className="sidebox">
+        <h3>Tập dữ liệu</h3>
+        <div className="sidebox-content" style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px' }}>
+          {user ? (
+            <>
+              <a
+                href={`http://localhost:8000/api/problems/${code}/download/train`}
+                className="btn btn-primary"
+                style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem' }}
+                download
+              >
+                Tải train.csv (có nhãn)
+              </a>
+              <a
+                href={`http://localhost:8000/api/problems/${code}/download/test`}
+                className="btn"
+                style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem' }}
+                download
+              >
+                Tải X_test.csv (không nhãn)
+              </a>
+            </>
+          ) : (
+            <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', padding: '4px 0' }}>
+              <Link to="/login" style={{ color: '#5b9bd5', fontWeight: 600 }}>Đăng nhập</Link> để tải dữ liệu.
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => onTabSelect('data')}
+            className="btn"
+            style={{ padding: '5px 10px', fontSize: '0.8rem', background: 'transparent', border: '1px dashed var(--border-primary)' }}
+          >
+            Xem từ điển dữ liệu
+          </button>
+        </div>
+      </div>
+
+      {/* 3. Score Scale Guidelines */}
+      <div className="sidebox">
+        <h3>Thang điểm màu</h3>
+        <div className="sidebox-content" style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(0, 204, 102, 0.08)', borderRadius: 3 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00cc66' }}>🟢 Cao</span>
+            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#00cc66' }}>
+              {isRegression ? '≤ 3.0' : '≥ 80.0%'}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 170, 0, 0.08)', borderRadius: 3 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffaa00' }}>🟡 Vừa</span>
+            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ffaa00' }}>
+              {isRegression ? '3.0 - 6.0' : '50% - 80%'}
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 68, 68, 0.08)', borderRadius: 3 }}>
+            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ff4444' }}>🔴 Thấp</span>
+            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ff4444' }}>
+              {isRegression ? '> 6.0' : '< 50.0%'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Action Button */}
+      <button
+        type="button"
+        onClick={() => onTabSelect('submit')}
+        className="btn btn-primary"
+        style={{ width: '100%', padding: '9px 12px', fontSize: '0.88rem', fontWeight: 700 }}
+      >
+        Nộp bài dự đoán
+      </button>
+    </div>
+  );
+}
+
+// ===== Kaggle-Style Data Explorer Component =====
+function KaggleDataExplorer({ problem, meta, user }) {
+  const [selectedFile, setSelectedFile] = useState('train.csv');
+  const [viewMode, setViewMode] = useState('table'); // 'table' | 'columns'
+  const code = problem.code;
+
+  const currentFileMeta = meta?.files?.find(f => f.name === selectedFile) || meta?.files?.[0] || {
+    name: 'train.csv', rows: 0, cols: 0, size: '0 KB', desc: ''
+  };
+
+  const getPreviewRows = () => {
+    if (selectedFile === 'train.csv') return meta?.train_preview || [];
+    if (selectedFile === 'X_test.csv') return meta?.test_preview || [];
+    if (selectedFile === 'sample_submission.csv') return meta?.sub_preview || [];
+    return meta?.train_preview || [];
+  };
+
+  const previewRows = getPreviewRows();
+  const columns = previewRows.length > 0 ? Object.keys(previewRows[0]) : [];
+
+  const isTrain = selectedFile.includes('train');
+  const isTest = selectedFile.includes('test') || selectedFile.includes('X_test');
+  const downloadUrl = isTrain
+    ? `http://localhost:8000/api/problems/${code}/download/train`
+    : isTest
+    ? `http://localhost:8000/api/problems/${code}/download/test`
+    : null;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      
+      {/* 1. Kaggle File Selector Bar */}
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        flexWrap: 'wrap',
+        gap: 10,
+        background: 'var(--bg-table-header)',
+        border: '1px solid var(--border-primary)',
+        borderRadius: 4,
+        padding: '10px 14px'
+      }}>
+        {/* File Pills */}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 600 }}>TẬP TIN:</span>
+          {meta?.files?.map(f => {
+            const active = selectedFile === f.name;
+            return (
+              <button
+                key={f.name}
+                type="button"
+                onClick={() => setSelectedFile(f.name)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '5px 12px',
+                  borderRadius: 4,
+                  border: active ? '1px solid #5b9bd5' : '1px solid var(--border-secondary)',
+                  background: active ? 'rgba(91, 155, 213, 0.18)' : '#1c1c1c',
+                  color: active ? '#fff' : 'var(--text-secondary)',
+                  cursor: 'pointer',
+                  fontWeight: active ? 700 : 500,
+                  fontSize: '0.84rem',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span style={{ fontFamily: 'monospace' }}>📄 {f.name}</span>
+                <span style={{
+                  fontSize: '0.72rem',
+                  padding: '1px 5px',
+                  borderRadius: 3,
+                  background: active ? '#5b9bd5' : '#2b2b2b',
+                  color: active ? '#111' : 'var(--text-muted)',
+                  fontWeight: 600
+                }}>
+                  {f.rows} rows
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Download Button */}
+        <div>
+          {downloadUrl ? (
+            user ? (
+              <a
+                href={downloadUrl}
+                className="btn btn-primary"
+                style={{ padding: '5px 14px', fontSize: '0.84rem', display: 'flex', alignItems: 'center', gap: 6 }}
+                download
+              >
+                <span>⬇</span> Tải {selectedFile} ({currentFileMeta.size})
+              </a>
+            ) : (
+              <Link to="/login" style={{ fontSize: '0.82rem', color: '#5b9bd5', fontWeight: 600 }}>
+                Đăng nhập để tải file
+              </Link>
+            )
+          ) : (
+            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{currentFileMeta.size}</span>
+          )}
+        </div>
+      </div>
+
+      {/* 2. Kaggle Dataset Summary & Mode Switch */}
+      <div style={{
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        padding: '10px 14px',
+        background: '#16191f',
+        border: '1px solid #242c38',
+        borderRadius: 4,
+        fontSize: '0.85rem'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <span style={{ fontWeight: 700, fontFamily: 'monospace', color: '#5b9bd5', fontSize: '0.92rem' }}>
+            {selectedFile}
+          </span>
+          <span style={{ color: 'var(--text-muted)' }}>•</span>
+          <span style={{ color: 'var(--text-secondary)' }}>
+            <strong>{currentFileMeta.rows}</strong> dòng
+          </span>
+          <span style={{ color: 'var(--text-muted)' }}>•</span>
+          <span style={{ color: 'var(--text-secondary)' }}>
+            <strong>{currentFileMeta.cols || columns.length}</strong> cột
+          </span>
+          <span style={{ color: 'var(--text-muted)' }}>•</span>
+          <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+            {currentFileMeta.desc}
+          </span>
+        </div>
+
+        {/* View Toggle */}
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            type="button"
+            onClick={() => setViewMode('table')}
+            style={{
+              padding: '4px 10px',
+              fontSize: '0.78rem',
+              borderRadius: 3,
+              border: 'none',
+              background: viewMode === 'table' ? '#5b9bd5' : '#222',
+              color: viewMode === 'table' ? '#111' : 'var(--text-secondary)',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            📊 Xem bảng (Table)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('columns')}
+            style={{
+              padding: '4px 10px',
+              fontSize: '0.78rem',
+              borderRadius: 3,
+              border: 'none',
+              background: viewMode === 'columns' ? '#5b9bd5' : '#222',
+              color: viewMode === 'columns' ? '#111' : 'var(--text-secondary)',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            📋 Chi tiết cột (Columns)
+          </button>
+        </div>
+      </div>
+
+      {/* 3. MODE: Table Preview (Kaggle Spreadsheet) */}
+      {viewMode === 'table' && (
+        <div style={{
+          border: '1px solid var(--border-primary)',
+          borderRadius: 4,
+          overflow: 'hidden',
+          background: '#0d1117'
+        }}>
+          <div style={{ overflowX: 'auto', maxHeight: 420 }}>
+            <table style={{
+              width: '100%',
+              borderCollapse: 'collapse',
+              fontSize: '0.82rem',
+              fontFamily: "'Source Sans Pro', sans-serif"
+            }}>
+              {/* Header */}
+              <thead>
+                <tr style={{ background: '#161b22', borderBottom: '2px solid #30363d' }}>
+                  {/* Row Index Column Header */}
+                  <th style={{
+                    padding: '8px 10px',
+                    width: 45,
+                    textAlign: 'center',
+                    color: '#8b949e',
+                    borderRight: '1px solid #30363d',
+                    fontFamily: 'monospace',
+                    fontSize: '0.75rem'
+                  }}>
+                    #
+                  </th>
+
+                  {columns.map(col => {
+                    const isTarget = col.toLowerCase() === (meta?.target_column || '').toLowerCase() ||
+                      col === 'Survived' || col === 'species' || col === 'Outcome' || col === 'medv' || col === 'label';
+                    const dtype = meta?.column_types?.[col] || (typeof previewRows[0]?.[col] === 'number' ? 'float64' : 'object');
+
+                    return (
+                      <th
+                        key={col}
+                        style={{
+                          padding: '8px 12px',
+                          textAlign: 'left',
+                          borderRight: '1px solid #30363d',
+                          background: isTarget ? 'rgba(0, 204, 102, 0.12)' : 'inherit',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+                          <span style={{
+                            fontFamily: 'monospace',
+                            fontWeight: 700,
+                            color: isTarget ? '#00cc66' : '#c9d1d9',
+                            fontSize: '0.85rem'
+                          }}>
+                            {col}
+                          </span>
+                          {isTarget && (
+                            <span style={{
+                              fontSize: '0.65rem',
+                              padding: '1px 5px',
+                              borderRadius: 3,
+                              background: '#00cc66',
+                              color: '#0d1117',
+                              fontWeight: 800,
+                              textTransform: 'uppercase'
+                            }}>
+                              target
+                            </span>
+                          )}
+                        </div>
+                        <div style={{
+                          fontFamily: 'monospace',
+                          fontSize: '0.72rem',
+                          color: isTarget ? '#00cc66aa' : '#8b949e',
+                          fontWeight: 500
+                        }}>
+                          {dtype}
+                        </div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+
+              {/* Rows */}
+              <tbody>
+                {previewRows.map((row, rIdx) => (
+                  <tr
+                    key={rIdx}
+                    style={{
+                      background: rIdx % 2 === 0 ? '#0d1117' : '#12161f',
+                      borderBottom: '1px solid #21262d',
+                      transition: 'background 0.1s ease'
+                    }}
+                  >
+                    {/* Index Cell */}
+                    <td style={{
+                      padding: '7px 10px',
+                      textAlign: 'center',
+                      color: '#6e7681',
+                      borderRight: '1px solid #21262d',
+                      fontFamily: 'monospace',
+                      fontSize: '0.75rem',
+                      fontWeight: 600
+                    }}>
+                      {rIdx}
+                    </td>
+
+                    {/* Data Cells */}
+                    {columns.map(col => {
+                      const val = row[col];
+                      const isTarget = col.toLowerCase() === (meta?.target_column || '').toLowerCase() ||
+                        col === 'Survived' || col === 'species' || col === 'Outcome' || col === 'medv' || col === 'label';
+                      const isNull = val === null || val === undefined || val === '' || String(val).toLowerCase() === 'nan';
+
+                      return (
+                        <td
+                          key={col}
+                          style={{
+                            padding: '7px 12px',
+                            borderRight: '1px solid #21262d',
+                            fontFamily: typeof val === 'number' || !isNaN(Number(val)) ? 'monospace' : 'inherit',
+                            color: isTarget ? '#00cc66' : isNull ? '#ffaa00' : '#e6edf3',
+                            fontWeight: isTarget ? 700 : 400,
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {isNull ? (
+                            <span style={{ fontStyle: 'italic', opacity: 0.8, color: '#ffaa00' }}>NaN</span>
+                          ) : (
+                            String(val)
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Table Footer */}
+          <div style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '8px 14px',
+            background: '#161b22',
+            borderTop: '1px solid #30363d',
+            fontSize: '0.78rem',
+            color: '#8b949e'
+          }}>
+            <span>Hiển thị <strong>5</strong> dòng đầu tiên của tập dữ liệu (Tổng: {currentFileMeta.rows} dòng)</span>
+            <span>Cuộn ngang để xem tất cả {columns.length} cột ➔</span>
+          </div>
+        </div>
+      )}
+
+      {/* 4. MODE: Columns Detail View (Kaggle Column Explorer) */}
+      {viewMode === 'columns' && meta?.dictionary && (
+        <div style={{ border: '1px solid var(--border-primary)', borderRadius: 4, overflow: 'hidden' }}>
+          <table className="table striped" style={{ width: '100%', fontSize: '0.85rem', margin: 0 }}>
+            <thead>
+              <tr style={{ background: 'var(--bg-table-header)' }}>
+                <th style={{ width: '22%' }}>Tên cột (Feature)</th>
+                <th style={{ width: '16%' }}>Kiểu dữ liệu</th>
+                <th style={{ width: '14%' }}>Vai trò</th>
+                <th>Mô tả ý nghĩa thực tế</th>
+                <th style={{ width: '20%' }}>Giá trị mẫu</th>
+              </tr>
+            </thead>
+            <tbody>
+              {meta.dictionary.map(item => {
+                const isTarget = item.col.includes('Target') || item.col === meta?.target_column;
+                return (
+                  <tr key={item.col}>
+                    <td style={{ fontFamily: 'monospace', fontWeight: 700, color: isTarget ? '#00cc66' : '#5b9bd5' }}>
+                      {item.col}
+                    </td>
+                    <td>
+                      <code style={{ fontSize: '0.75rem', padding: '2px 5px', background: 'rgba(255,255,255,0.06)', borderRadius: 3 }}>
+                        {item.type}
+                      </code>
+                    </td>
+                    <td>
+                      <span style={{
+                        fontSize: '0.72rem',
+                        padding: '2px 6px',
+                        borderRadius: 3,
+                        background: isTarget ? '#00cc6622' : 'rgba(91,155,213,0.15)',
+                        color: isTarget ? '#00cc66' : '#5b9bd5',
+                        fontWeight: 600
+                      }}>
+                        {isTarget ? '🎯 Target' : 'Feature'}
+                      </span>
+                    </td>
+                    <td style={{ color: 'var(--text-primary)' }}>{item.desc}</td>
+                    <td style={{ fontFamily: 'monospace', color: 'var(--text-muted)', fontSize: '0.8rem' }}>{item.sample}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ===== Submission Result Banner =====
+function SubmissionResultBanner({ result, metric }) {
+  if (!result) return null;
+  const sl = getScoreLevel(result.public_score, metric);
+  const scoreText = formatScore(result.public_score, metric);
+
+  return (
+    <div style={{
+      border: `1px solid ${sl.color}`,
+      borderRadius: 4,
+      padding: '14px 16px',
+      background: `${sl.color}15`,
+      marginBottom: 16,
+    }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div>
+          <span style={{
+            fontSize: '0.8rem',
+            padding: '3px 8px',
+            borderRadius: 3,
+            background: sl.color,
+            color: '#111',
+            fontWeight: 700,
+            textTransform: 'uppercase'
+          }}>
+            Mức đánh giá: {sl.label}
+          </span>
+          <span style={{ marginLeft: 10, fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+            {sl.text}
+          </span>
+        </div>
+        <div style={{ fontFamily: 'monospace', fontSize: '1.5rem', fontWeight: 700, color: sl.color }}>
+          {scoreText}
+        </div>
+      </div>
+      
+      <div style={{ width: '100%', height: 6, background: '#333', borderRadius: 3, margin: '10px 0 6px', overflow: 'hidden' }}>
+        <div style={{ width: `${sl.pct}%`, height: '100%', background: sl.color, borderRadius: 3, transition: 'width 0.4s ease' }} />
+      </div>
+
+      <div style={{ marginTop: 6, fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+        <span>Tổng mẫu kiểm thử: <strong>{result.n_total}</strong></span>
+        <span>Tập Public: <strong>{result.n_public} mẫu</strong> ({((result.n_public / (result.n_total || 1)) * 100).toFixed(0)}%)</span>
+        <span>Lượt nộp còn lại hôm nay: <strong>{result.remaining_today}</strong> lần</span>
+      </div>
+    </div>
+  );
+}
+
+// ===== Main Problem Page Component =====
+export default function ProblemPage() {
+  const { code } = useParams();
+  const { user, token } = useAuth();
+  const [problem, setProblem] = useState(null);
+  const [activeTab, setActiveTab] = useState('statement');
+  const [submitMode, setSubmitMode] = useState('file');
+  const [file, setFile] = useState(null);
+  const [text, setText] = useState('');
+  const [desc, setDesc] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState(null);
+  const [error, setError] = useState('');
+  const [mySubmissions, setMySubmissions] = useState([]);
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [lbType, setLbType] = useState('public');
+  const fileRef = useRef();
+
+  const meta = PROBLEM_METADATA[code] || PROBLEM_METADATA['AI-001'];
+
+  useEffect(() => {
+    API.getProblem(code).then(setProblem).catch(() => {
+      setProblem(null);
+    });
+    if (user && token) {
+      API.mySubmissions(code, token).then(setMySubmissions).catch(() => {
+        setMySubmissions([]);
+      });
+    }
+  }, [code, user, token]);
+
+  useEffect(() => {
+    API.getLeaderboard(code, lbType).then(data => {
+      setLeaderboard(data.entries || []);
+    }).catch(() => {});
+  }, [code, lbType]);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!user) { setError('Vui lòng đăng nhập trước khi nộp bài.'); return; }
+    setSubmitting(true); setError(''); setResult(null);
+    try {
+      const fd = new FormData();
+      if (desc) fd.append('description', desc);
+      if (submitMode === 'file' && file) fd.append('file', file);
+      else fd.append('text', text);
+      const res = await API.submitProblem(code, fd, token);
+      setResult(res);
+      setActiveTab('mysubmissions');
+      API.mySubmissions(code, token).then(setMySubmissions).catch(() => {});
+    } catch (err) {
+      setError(err.message || 'Có lỗi xảy ra khi nộp bài.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (!problem) {
+    return (
+      <div id="page-container" style={{ textAlign: 'center', padding: 40, color: 'var(--text-muted)' }}>
+        Đang tải thông tin bài tập...
+      </div>
+    );
+  }
+
+  const tabs = [
+    { id: 'statement', label: 'Đề bài' },
+    { id: 'data', label: 'Dữ liệu' },
+    { id: 'submit', label: 'Nộp bài' },
+    { id: 'mysubmissions', label: `Bài nộp của tôi (${mySubmissions.length})` },
+    { id: 'leaderboard', label: 'Bảng xếp hạng' },
+  ];
+
+  return (
+    <div id="page-container">
+      <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+        
+        {/* === LEFT COLUMN: Problem Sidebar Specs & Actions === */}
+        <ProblemSidebar
+          problem={problem}
+          meta={meta}
+          user={user}
+          onTabSelect={setActiveTab}
+        />
+
+        {/* === RIGHT COLUMN: Main Content Area & Tabs === */}
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="sidebox">
+            
+            {/* Problem Title Header */}
+            <div style={{ padding: '14px 16px', background: 'var(--bg-table-header)', borderBottom: '1px solid var(--border-primary)' }}>
+              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: 4 }}>
+                <Link to="/problems" style={{ color: '#5b9bd5' }}>Danh sách bài</Link> → <span style={{ fontFamily: 'monospace' }}>{problem.code}</span>
+              </div>
+              <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 4px 0' }}>
+                {problem.name}
+              </h1>
+              {meta?.tagline && (
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                  {meta.tagline}
+                </div>
+              )}
+            </div>
+
+            {/* Navigation Tabs */}
+            <div style={{ display: 'flex', borderBottom: '2px solid var(--border-primary)', background: 'var(--bg-secondary)', overflowX: 'auto' }}>
+              {tabs.map(t => (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveTab(t.id)}
+                  style={{
+                    background: activeTab === t.id ? 'var(--bg-primary)' : 'transparent',
+                    border: 'none',
+                    borderRight: '1px solid var(--border-secondary)',
+                    color: activeTab === t.id ? 'var(--text-primary)' : 'var(--text-muted)',
+                    padding: '10px 18px',
+                    fontSize: '0.88rem',
+                    fontWeight: activeTab === t.id ? 700 : 400,
+                    cursor: 'pointer',
+                    borderBottom: activeTab === t.id ? '2px solid #5b9bd5' : 'none',
+                    marginBottom: -2,
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab Body */}
+            <div style={{ padding: '18px 20px' }}>
+              
+              {/* === 1. STATEMENT TAB === */}
+              {activeTab === 'statement' && (
+                <div>
+                  {meta?.image && (
+                    <div style={{
+                      marginBottom: 20,
+                      borderRadius: 6,
+                      overflow: 'hidden',
+                      border: '1px solid var(--border-primary)',
+                      boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
+                      background: '#0d1117'
+                    }}>
+                      <img
+                        src={meta.image}
+                        alt={problem.name}
+                        style={{
+                          width: '100%',
+                          maxHeight: 380,
+                          objectFit: 'contain',
+                          display: 'block',
+                          background: '#0a0d12'
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  <RichMarkdown content={problem.description} />
+
+                  <div style={{ marginTop: 24, display: 'flex', gap: 12 }}>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('data')}
+                      className="btn btn-primary"
+                      style={{ padding: '8px 18px', fontSize: '0.88rem' }}
+                    >
+                      Xem chi tiết dữ liệu
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('submit')}
+                      className="btn"
+                      style={{ padding: '8px 18px', fontSize: '0.88rem' }}
+                    >
+                      Nộp bài dự đoán
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* === 2. DATA TAB (Kaggle-Style Explorer) === */}
+              {activeTab === 'data' && (
+                <KaggleDataExplorer problem={problem} meta={meta} user={user} />
+              )}
+
+              {/* === 3. SUBMIT TAB === */}
+              {activeTab === 'submit' && (
+                <div>
+                  {result && <SubmissionResultBanner result={result} metric={problem.metric} />}
+                  {!user ? (
+                    <div style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                      Vui lòng <Link to="/login" style={{ color: '#5b9bd5', fontWeight: 600 }}>đăng nhập</Link> để nộp bài.
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSubmit}>
+                      <div style={{ marginBottom: 14 }}>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 8 }}>Phương thức nộp bài:</div>
+                        <div style={{ display: 'flex', gap: 16 }}>
+                          {['file', 'text'].map(m => (
+                            <label key={m} style={{ display: 'flex', alignItems: 'center', gap: 6, cursor: 'pointer', fontSize: '0.9rem', color: submitMode === m ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                              <input type="radio" name="mode" value={m} checked={submitMode === m} onChange={() => setSubmitMode(m)} />
+                              {m === 'file' ? 'Upload file CSV / predictions.csv' : 'Dán trực tiếp nội dung CSV'}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      {submitMode === 'file' ? (
+                        <div style={{ marginBottom: 14 }}>
+                          <div
+                            onClick={() => fileRef.current?.click()}
+                            style={{
+                              border: `2px dashed ${file ? '#00cc66' : 'var(--border-primary)'}`,
+                              borderRadius: 4,
+                              padding: '30px 20px',
+                              textAlign: 'center',
+                              cursor: 'pointer',
+                              background: file ? 'rgba(0, 204, 102, 0.04)' : 'var(--bg-table-header)',
+                              color: file ? '#00cc66' : 'var(--text-muted)',
+                            }}
+                            onDragOver={e => e.preventDefault()}
+                            onDrop={e => { e.preventDefault(); setFile(e.dataTransfer.files[0]); }}
+                          >
+                            {file ? (
+                              <div>
+                                <div style={{ fontSize: '1rem', fontWeight: 700 }}>Đã chọn: {file.name}</div>
+                                <div style={{ fontSize: '0.8rem', marginTop: 4 }}>Dung lượng: {(file.size / 1024).toFixed(1)} KB (Click để đổi file)</div>
+                              </div>
+                            ) : (
+                              <div>
+                                <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)' }}>Kéo thả file CSV vào đây hoặc click để duyệt</div>
+                                <div style={{ fontSize: '0.8rem', marginTop: 4 }}>Hỗ trợ file .csv 1 cột hoặc định dạng Kaggle 2 cột (id, prediction)</div>
+                              </div>
+                            )}
+                          </div>
+                          <input ref={fileRef} type="file" accept=".csv,.txt" style={{ display: 'none' }} onChange={e => setFile(e.target.files[0])} />
+                        </div>
+                      ) : (
+                        <div style={{ marginBottom: 14 }}>
+                          <textarea
+                            value={text}
+                            onChange={e => setText(e.target.value)}
+                            placeholder="Dán các giá trị dự đoán vào đây, mỗi dòng một giá trị..."
+                            style={{
+                              width: '100%', height: 180, background: 'var(--bg-input)', border: '1px solid var(--border-primary)',
+                              color: 'var(--text-primary)', borderRadius: 4, padding: 12, fontFamily: 'monospace', fontSize: '0.85rem',
+                              resize: 'vertical', outline: 'none', lineHeight: 1.5
+                            }}
+                          />
+                        </div>
+                      )}
+
+                      <div style={{ marginBottom: 16 }}>
+                        <label style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+                          Mô tả mô hình (Tuỳ chọn)
+                        </label>
+                        <input
+                          value={desc}
+                          onChange={e => setDesc(e.target.value)}
+                          placeholder="VD: Baseline model / Random Forest / Hyperparameter tuned..."
+                          style={{
+                            width: '100%', background: 'var(--bg-input)', border: '1px solid var(--border-primary)',
+                            color: 'var(--text-primary)', borderRadius: 4, padding: '8px 12px', fontSize: '0.88rem', outline: 'none',
+                          }}
+                        />
+                      </div>
+
+                      {error && (
+                        <div style={{
+                          color: '#ff6666', background: 'rgba(255, 68, 68, 0.08)',
+                          border: '1px solid #ff444444', borderRadius: 4, padding: '10px 14px',
+                          marginBottom: 14, fontSize: '0.88rem', lineHeight: 1.5
+                        }}>
+                          {error}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={submitting || (submitMode === 'file' ? !file : !text.trim())}
+                        className="btn btn-primary"
+                        style={{ minWidth: 140, padding: '8px 18px', fontSize: '0.9rem' }}
+                      >
+                        {submitting ? 'Đang chấm điểm...' : 'Nộp bài dự đoán'}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
+
+              {/* === 4. MY SUBMISSIONS TAB === */}
+              {activeTab === 'mysubmissions' && (
+                <div>
+                  {mySubmissions.length === 0 ? (
+                    <div style={{ textAlign: 'center', padding: 36, color: 'var(--text-muted)' }}>
+                      {user ? 'Bạn chưa nộp bài nào cho bài tập này.' : <><Link to="/login" style={{ color: '#5b9bd5' }}>Đăng nhập</Link> để xem lịch sử nộp bài.</>}
+                    </div>
+                  ) : (
+                    <table className="table striped">
+                      <thead>
+                        <tr>
+                          <th style={{ width: 60 }}>#</th>
+                          <th>Mô tả mô hình</th>
+                          <th style={{ textAlign: 'center' }}>Điểm Public</th>
+                          <th style={{ textAlign: 'center' }}>Mức đánh giá</th>
+                          <th style={{ textAlign: 'right' }}>Thời gian nộp</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {mySubmissions.map((s) => {
+                          const sl = getScoreLevel(s.public_score, problem.metric);
+                          return (
+                            <tr key={s.id}>
+                              <td style={{ fontFamily: 'monospace', color: 'var(--text-muted)' }}>#{s.id}</td>
+                              <td style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{s.description || '—'}</td>
+                              <td style={{ textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.98rem', color: sl.color }}>
+                                {formatScore(s.public_score, problem.metric)}
+                              </td>
+                              <td style={{ textAlign: 'center' }}>
+                                <span style={{
+                                  fontSize: '0.75rem',
+                                  padding: '2px 8px',
+                                  borderRadius: 3,
+                                  background: `${sl.color}22`,
+                                  color: sl.color,
+                                  fontWeight: 600,
+                                  border: `1px solid ${sl.color}44`
+                                }}>
+                                  {sl.label}
+                                </span>
+                              </td>
+                              <td style={{ textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                                {timeAgo(s.created_at)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {/* === 5. LEADERBOARD TAB === */}
+              {activeTab === 'leaderboard' && (
+                <div>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                    {['public', 'private'].map(t => (
+                      <button
+                        key={t}
+                        onClick={() => setLbType(t)}
+                        className={`btn ${lbType === t ? 'btn-primary' : ''}`}
+                        style={{ padding: '5px 14px', fontSize: '0.85rem' }}
+                      >
+                        {t === 'public' ? 'Bảng Public (30% test set)' : 'Bảng Private (70% test set)'}
+                      </button>
+                    ))}
+                  </div>
+
+                  {lbType === 'private' && (
+                    <div style={{ marginBottom: 12, padding: '10px 14px', background: 'rgba(255,170,0,0.08)', border: '1px solid #ffaa0044', borderRadius: 4, fontSize: '0.85rem', color: '#ffaa00' }}>
+                      Bảng Private dùng để chống Overfitting và chỉ công bố sau khi kết thúc đợt chấm / cuộc thi.
+                    </div>
+                  )}
+
+                  <table className="table striped rank-table">
+                    <thead>
+                      <tr>
+                        <th style={{ width: 50, textAlign: 'center' }}>#</th>
+                        <th>Thí sinh</th>
+                        <th style={{ textAlign: 'center' }}>Điểm cao nhất ({problem.metric?.toUpperCase()})</th>
+                        <th style={{ textAlign: 'center' }}>Mức điểm</th>
+                        <th style={{ textAlign: 'center' }}>Số lượt nộp</th>
+                        <th style={{ textAlign: 'right' }}>Lần nộp cuối</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaderboard.length === 0 ? (
+                        <tr><td colSpan={6} style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)' }}>Chưa có bài nộp nào cho bảng xếp hạng này.</td></tr>
+                      ) : leaderboard.map((entry, i) => {
+                        const sl = getScoreLevel(entry.best_score, problem.metric);
+                        return (
+                          <tr key={entry.rank}>
+                            <td style={{ textAlign: 'center', fontWeight: 700, color: i === 0 ? '#ffd700' : i === 1 ? '#c0c0c0' : i === 2 ? '#cd7f32' : 'var(--text-muted)' }}>
+                              {entry.rank}
+                            </td>
+                            <td><span className="rate-none"><a href="#">{entry.username}</a></span></td>
+                            <td style={{ textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.98rem', color: sl.color }}>
+                              {formatScore(entry.best_score, problem.metric)}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              <span style={{
+                                fontSize: '0.72rem',
+                                padding: '1px 6px',
+                                borderRadius: 3,
+                                background: `${sl.color}22`,
+                                color: sl.color,
+                                fontWeight: 600,
+                                border: `1px solid ${sl.color}44`
+                              }}>
+                                {sl.label}
+                              </span>
+                            </td>
+                            <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontFamily: 'monospace' }}>{entry.submission_count}</td>
+                            <td style={{ textAlign: 'right', color: 'var(--text-muted)', fontSize: '0.8rem' }}>{timeAgo(entry.last_submission)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

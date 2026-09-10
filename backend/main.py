@@ -1,0 +1,1185 @@
+"""
+AI Judge — FastAPI Main Application
+Platform chấm bài AI/ML Kaggle-style với giao diện VNOJ. Chạy trực tiếp Native (Không cần Docker).
+"""
+import os
+import shutil
+import io
+import zipfile
+import pandas as pd
+import bcrypt
+import jwt
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Optional, List
+from contextlib import asynccontextmanager
+
+from fastapi import (
+    FastAPI, Depends, HTTPException, status,
+    UploadFile, File, Form, Query
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from pydantic import BaseModel, EmailStr
+from sqlalchemy import create_engine, func, and_, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from models import Base, User, Problem, Submission, Contest, ContestProblem
+from scorer import score_submission, determine_verdict
+from seed import seed_database
+
+# ─── Config ───────────────────────────────────────────────────────────────────
+BASE_DIR      = Path(__file__).resolve().parent
+DATABASE_URL  = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'aijudge.db'}")
+
+# Fix postgres:// dialect for SQLAlchemy (Render/Neon compatibility)
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
+SECRET_KEY    = os.getenv("SECRET_KEY", "AI_JUDGE_SECRET_KEY_SUPER_SECURE_RANDOM_2026")
+ALGORITHM     = "HS256"
+TOKEN_EXPIRE  = 60 * 24 * 7  # 7 days
+UPLOAD_DIR    = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
+DATASET_DIR   = Path(os.getenv("DATASET_DIR", BASE_DIR / "datasets"))
+
+UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+DATASET_DIR.mkdir(parents=True, exist_ok=True)
+
+# ─── DB ───────────────────────────────────────────────────────────────────────
+engine_args = {}
+if "sqlite" in DATABASE_URL:
+    engine_args["connect_args"] = {"check_same_thread": False}
+else:
+    # Optimized for Neon / Cloud PostgreSQL serverless connection resilience
+    engine_args["pool_pre_ping"] = True
+    engine_args["pool_recycle"] = 300
+
+engine = create_engine(DATABASE_URL, **engine_args)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base.metadata.create_all(bind=engine)
+
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+# ─── Lifespan / Startup ────────────────────────────────────────────────────────
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Auto migrate new columns if needed
+    try:
+        with engine.connect() as conn:
+            if "sqlite" in DATABASE_URL:
+                cols = [row[1] for row in conn.execute(text("PRAGMA table_info(users)")).fetchall()]
+                if "expires_at" not in cols:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN expires_at DATETIME"))
+                    conn.commit()
+            else:
+                conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP"))
+                conn.commit()
+    except Exception as e:
+        print("[!] Note on expires_at migration:", e)
+
+    # Auto seed initial dataset & problems on first run
+    db = SessionLocal()
+    try:
+        seed_database(db, DATASET_DIR, UPLOAD_DIR)
+    finally:
+        db.close()
+    yield
+
+# ─── Auth ─────────────────────────────────────────────────────────────────────
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
+
+def verify_password(plain: str, hashed: str) -> bool:
+    try:
+        return bcrypt.checkpw(plain.encode("utf-8"), hashed.encode("utf-8"))
+    except Exception:
+        return False
+
+def create_token(data: dict, expires_minutes: int = TOKEN_EXPIRE) -> str:
+    expire = datetime.utcnow() + timedelta(minutes=expires_minutes)
+    return jwt.encode({**data, "exp": expire}, SECRET_KEY, algorithm=ALGORITHM)
+
+def get_current_user(token: str, db: Session) -> User:
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        username = payload.get("sub")
+        if not username:
+            raise HTTPException(status_code=401, detail="Token không hợp lệ")
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Token không hợp lệ hoặc đã hết hạn")
+    user = db.query(User).filter(User.username == username).first()
+    if not user or not user.is_active:
+        raise HTTPException(status_code=401, detail="Người dùng không tồn tại")
+    return user
+
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+bearer = HTTPBearer(auto_error=False)
+
+def auth_required(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db)
+) -> User:
+    if not credentials:
+        raise HTTPException(status_code=401, detail="Cần đăng nhập để thực hiện thao tác này")
+    return get_current_user(credentials.credentials, db)
+
+def auth_optional(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db)
+) -> Optional[User]:
+    if not credentials:
+        return None
+    try:
+        return get_current_user(credentials.credentials, db)
+    except Exception:
+        return None
+
+def admin_required(
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    db: Session = Depends(get_db)
+) -> User:
+    user = auth_required(credentials, db)
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Chỉ quản trị viên (Admin) mới có quyền thực hiện thao tác này")
+    return user
+
+# ─── Pydantic Schemas ─────────────────────────────────────────────────────────
+class RegisterIn(BaseModel):
+    username: str
+    email: EmailStr
+    password: str
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+class TokenOut(BaseModel):
+    access_token: str
+    username: str
+    is_admin: bool
+
+class ProblemOut(BaseModel):
+    id: int
+    code: str
+    name: str
+    description: Optional[str] = ""
+    problem_type: str
+    metric: str
+    ac_threshold: float
+    max_submissions_per_day: int
+    is_active: bool
+    submission_count: Optional[int] = 0
+    avg_score: Optional[float] = None
+    class Config: from_attributes = True
+
+class SubmissionOut(BaseModel):
+    id: int
+    user_id: int
+    username: Optional[str] = None
+    problem_id: int
+    problem_code: Optional[str] = None
+    problem_name: Optional[str] = None
+    metric: Optional[str] = None
+    description: str = ""
+    public_score: Optional[float] = None
+    private_score: Optional[float] = None
+    status: str = "pending"
+    created_at: datetime
+    class Config: from_attributes = True
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    username: str
+    best_score: Optional[float] = None
+    submission_count: int
+    last_submission: Optional[str] = None
+
+# ─── App Setup ────────────────────────────────────────────────────────────────
+app = FastAPI(title="AI Judge API", version="1.0.0", lifespan=lifespan)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ─── Auth Routes ──────────────────────────────────────────────────────────────
+@app.post("/api/auth/register", tags=["auth"])
+def register(data: RegisterIn, db: Session = Depends(get_db)):
+    # Tạm đóng đăng ký tự do, tài khoản do Ban tổ chức/Admin cấp phát
+    if db.query(User).count() > 0:
+        raise HTTPException(403, "Cổng đăng ký tự do đang tạm đóng. Vui lòng liên hệ Quản trị viên để nhận tài khoản thi đấu.")
+
+    if len(data.username) < 3 or not data.username.replace("_","").isalnum():
+        raise HTTPException(400, "Tên đăng nhập không hợp lệ (3-30 ký tự, chỉ chữ/số/_)")
+    if len(data.password) < 6:
+        raise HTTPException(400, "Mật khẩu phải ≥ 6 ký tự")
+    if db.query(User).filter(User.username == data.username).first():
+        raise HTTPException(400, "Tên đăng nhập đã tồn tại")
+    if db.query(User).filter(User.email == data.email).first():
+        raise HTTPException(400, "Email đã được sử dụng")
+
+    user = User(
+        username=data.username,
+        email=data.email,
+        password_hash=hash_password(data.password),
+        is_admin=db.query(User).count() == 0  # First user is admin
+    )
+    db.add(user); db.commit(); db.refresh(user)
+    token = create_token({"sub": user.username})
+    return {"message": "Đăng ký thành công", "username": user.username, "access_token": token, "is_admin": user.is_admin}
+
+
+@app.post("/api/auth/login", response_model=TokenOut, tags=["auth"])
+def login(data: LoginIn, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.username == data.username).first()
+    if not user or not verify_password(data.password, user.password_hash):
+        raise HTTPException(401, "Tên đăng nhập hoặc mật khẩu không đúng")
+    if not user.is_active:
+        raise HTTPException(403, "Tài khoản đã bị vô hiệu hóa")
+    if user.expires_at and datetime.utcnow() > user.expires_at:
+        exp_str = user.expires_at.strftime("%d/%m/%Y %H:%M")
+        raise HTTPException(403, f"Tài khoản của bạn đã hết hạn sử dụng vào lúc {exp_str}. Vui lòng liên hệ ban tổ chức.")
+    token = create_token({"sub": user.username})
+    return TokenOut(access_token=token, username=user.username, is_admin=user.is_admin)
+
+
+@app.get("/api/auth/me", tags=["auth"])
+def me(user: User = Depends(auth_required)):
+    return {"id": user.id, "username": user.username, "email": user.email, "is_admin": user.is_admin}
+
+
+# ─── Health & Root ────────────────────────────────────────────────────────────
+@app.get("/", tags=["general"])
+def root():
+    return {"name": "AI Judge API", "status": "online", "version": "1.0.0"}
+
+@app.get("/health", tags=["general"])
+def health():
+    return {"status": "healthy"}
+
+# ─── Stats ────────────────────────────────────────────────────────────────────
+@app.get("/api/stats", tags=["general"])
+def stats(db: Session = Depends(get_db)):
+    return {
+        "problems":    db.query(Problem).filter(Problem.is_active == True).count(),
+        "users":       db.query(User).filter(User.is_active == True).count(),
+        "submissions": db.query(Submission).count(),
+        "contests":    db.query(Contest).count(),
+    }
+
+
+@app.get("/api/top-users", tags=["general"])
+def top_users(db: Session = Depends(get_db)):
+    # Calculate real ranking from actual submissions and users
+    users = db.query(User).filter(User.is_active == True).all()
+    user_stats = []
+    for u in users:
+        sub_count = db.query(Submission).filter(Submission.user_id == u.id).count()
+        # Compute best scores or accepted submissions
+        ac_count = db.query(Submission).filter(
+            Submission.user_id == u.id,
+            Submission.status.in_(["accepted", "high", "medium"])
+        ).count()
+        user_stats.append({
+            "username": u.username,
+            "is_admin": u.is_admin,
+            "submissions": sub_count,
+            "solved": ac_count,
+            "rating": 1500 + ac_count * 50 + sub_count * 10,
+        })
+    user_stats.sort(key=lambda x: (x["solved"], x["submissions"]), reverse=True)
+    return [
+        {
+            "rank": idx,
+            "username": u["username"],
+            "is_admin": u["is_admin"],
+            "submissions": u["submissions"],
+            "solved": u["solved"],
+            "rating": u["rating"] if u["submissions"] > 0 else 1500,
+        }
+        for idx, u in enumerate(user_stats[:10], 1)
+    ]
+
+
+
+# ─── Problems ─────────────────────────────────────────────────────────────────
+@app.get("/api/problems", tags=["problems"])
+def list_problems(
+    search: str = "",
+    type: str = "",
+    page: int = 1,
+    page_size: int = 50,
+    db: Session = Depends(get_db)
+):
+    q = db.query(Problem).filter(Problem.is_active == True)
+    if search:
+        q = q.filter(Problem.name.contains(search) | Problem.code.contains(search))
+    if type and type != "all":
+        q = q.filter(Problem.problem_type == type)
+    total = q.count()
+    problems = q.offset((page-1)*page_size).limit(page_size).all()
+    
+    out_items = []
+    for p in problems:
+        cnt = db.query(Submission).filter(Submission.problem_id == p.id).count()
+        avg_s = db.query(func.avg(Submission.public_score)).filter(Submission.problem_id == p.id).scalar()
+        p_dict = {
+            "id": p.id,
+            "code": p.code,
+            "name": p.name,
+            "description": p.description,
+            "problem_type": p.problem_type,
+            "metric": p.metric,
+            "ac_threshold": p.ac_threshold,
+            "max_submissions_per_day": p.max_submissions_per_day,
+            "is_active": p.is_active,
+            "submission_count": cnt,
+            "avg_score": round(float(avg_s), 4) if avg_s is not None else None
+        }
+        out_items.append(p_dict)
+
+    return {
+        "total": total,
+        "page": page,
+        "items": out_items
+    }
+
+
+@app.get("/api/problems/{code}", tags=["problems"])
+def get_problem(code: str, db: Session = Depends(get_db)):
+    p = db.query(Problem).filter(Problem.code == code, Problem.is_active == True).first()
+    if not p:
+        raise HTTPException(404, "Không tìm thấy bài tập")
+    return ProblemOut.model_validate(p)
+
+
+@app.get("/api/problems/{code}/download/{file_type}", tags=["problems"])
+def download_dataset(
+    code: str,
+    file_type: str,  # train | test
+    db: Session = Depends(get_db)
+):
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p:
+        raise HTTPException(404, "Không tìm thấy bài tập")
+
+    file_map = {"train": p.train_file, "test": p.test_file}
+    if file_type not in file_map:
+        raise HTTPException(400, "Loại file không hợp lệ (chọn train hoặc test)")
+
+    path = DATASET_DIR / file_map[file_type]
+    if not path.exists():
+        raise HTTPException(404, "File chưa có sẵn trên hệ thống.")
+
+    return FileResponse(path, filename=f"{code}_{file_type}.csv", media_type="text/csv")
+
+
+# ─── Submissions ──────────────────────────────────────────────────────
+def _count_today_submissions(db: Session, user_id: int, problem_id: int) -> int:
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    return db.query(Submission).filter(
+        Submission.user_id == user_id,
+        Submission.problem_id == problem_id,
+        Submission.created_at >= today_start
+    ).count()
+
+
+@app.post("/api/problems/{code}/submit", tags=["submissions"])
+async def submit(
+    code: str,
+    file: Optional[UploadFile] = File(None),
+    text: Optional[str] = Form(None),
+    description: str = Form(""),
+    db: Session = Depends(get_db),
+    user: User = Depends(auth_required)
+):
+    problem = db.query(Problem).filter(Problem.code == code, Problem.is_active == True).first()
+    if not problem:
+        raise HTTPException(404, "Không tìm thấy bài tập")
+
+    # Check daily limit
+    today_count = _count_today_submissions(db, user.id, problem.id)
+    if today_count >= problem.max_submissions_per_day:
+        raise HTTPException(429, f"Bạn đã đạt giới hạn {problem.max_submissions_per_day} lần nộp hôm nay cho bài này.")
+
+    # Get submission content
+    if file:
+        content = (await file.read()).decode("utf-8", errors="replace")
+    elif text:
+        content = text
+    else:
+        raise HTTPException(400, "Vui lòng chọn file CSV hoặc dán nội dung dự đoán.")
+
+    if not content.strip():
+        raise HTTPException(400, "Nội dung bài nộp bị trống.")
+
+    # Read answer file
+    answer_path = DATASET_DIR / problem.answer_file
+    if not answer_path.exists():
+        raise HTTPException(500, "Lỗi hệ thống: file đáp án chưa được cấu hình.")
+
+    answer_text = answer_path.read_text(encoding="utf-8")
+
+    # Create submission record
+    submission = Submission(
+        user_id=user.id,
+        problem_id=problem.id,
+        description=description,
+        status="scoring"
+    )
+    db.add(submission); db.commit(); db.refresh(submission)
+
+    # Save submission file
+    sub_path = UPLOAD_DIR / f"sub_{submission.id}.csv"
+    sub_path.write_text(content, encoding="utf-8")
+    submission.file_path = str(sub_path)
+
+    # Score it
+    result = score_submission(
+        submission_text=content,
+        answer_text=answer_text,
+        metric=problem.metric,
+        public_ratio=problem.public_ratio,
+        submission_id=submission.id,
+        user_id=user.id,
+    )
+
+    if result["status"] == "error":
+        submission.status = "error"
+        submission.error_msg = result["error"]
+        db.commit()
+        raise HTTPException(422, result["error"])
+
+    submission.public_score  = result["public_score"]
+    submission.private_score = result["private_score"]
+    submission.status = determine_verdict(
+        result["public_score"], problem.metric, problem.ac_threshold
+    )
+    db.commit(); db.refresh(submission)
+
+    return {
+        "submission_id":  submission.id,
+        "public_score":   submission.public_score,
+        "status":         submission.status,
+        "n_total":        result["n_total"],
+        "n_public":       result["n_public"],
+        "metric":         problem.metric,
+        "remaining_today": max(0, problem.max_submissions_per_day - today_count - 1),
+    }
+
+
+@app.get("/api/problems/{code}/submissions", tags=["submissions"])
+def my_submissions(
+    code: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(auth_required)
+):
+    problem = db.query(Problem).filter(Problem.code == code).first()
+    if not problem:
+        raise HTTPException(404, "Không tìm thấy bài tập")
+
+    subs = db.query(Submission).filter(
+        Submission.user_id == user.id,
+        Submission.problem_id == problem.id
+    ).order_by(Submission.created_at.desc()).limit(50).all()
+
+    out = []
+    for s in subs:
+        item = SubmissionOut.model_validate(s)
+        item.username = user.username
+        item.problem_code = problem.code
+        item.problem_name = problem.name
+        item.metric = problem.metric
+        out.append(item)
+    return out
+
+
+@app.get("/api/submissions", tags=["submissions"])
+def all_submissions(
+    page: int = 1,
+    page_size: int = 30,
+    db: Session = Depends(get_db)
+):
+    q = db.query(Submission).order_by(Submission.created_at.desc())
+    total = q.count()
+    subs = q.offset((page-1)*page_size).limit(page_size).all()
+    
+    out = []
+    for s in subs:
+        u = db.query(User).filter(User.id == s.user_id).first()
+        p = db.query(Problem).filter(Problem.id == s.problem_id).first()
+        item = SubmissionOut.model_validate(s)
+        item.username = u.username if u else "Anonymous"
+        item.problem_code = p.code if p else f"P#{s.problem_id}"
+        item.problem_name = p.name if p else ""
+        item.metric = p.metric if p else ""
+        out.append(item)
+
+    return {"total": total, "items": out}
+
+
+# ─── Leaderboard ──────────────────────────────────────────────────────────────
+@app.get("/api/problems/{code}/leaderboard", tags=["leaderboard"])
+def leaderboard(
+    code: str,
+    type: str = "public",    # public | private
+    db: Session = Depends(get_db)
+):
+    problem = db.query(Problem).filter(Problem.code == code).first()
+    if not problem:
+        raise HTTPException(404, "Không tìm thấy bài tập")
+
+    metric_col = Submission.public_score if type == "public" else Submission.private_score
+
+    if problem.metric.lower() in ("rmse", "mae"):
+        best_score_expr = func.min(metric_col)
+    else:
+        best_score_expr = func.max(metric_col)
+
+    rows = (
+        db.query(
+            Submission.user_id,
+            best_score_expr.label("best_score"),
+            func.count(Submission.id).label("sub_count"),
+            func.max(Submission.created_at).label("last_time"),
+        )
+        .filter(
+            Submission.problem_id == problem.id,
+            metric_col.isnot(None),
+        )
+        .group_by(Submission.user_id)
+        .order_by(best_score_expr.asc() if problem.metric.lower() in ("rmse","mae") else best_score_expr.desc())
+        .limit(100)
+        .all()
+    )
+
+    entries = []
+    for rank, row in enumerate(rows, 1):
+        user = db.query(User).filter(User.id == row.user_id).first()
+        entries.append({
+            "rank": rank,
+            "username": user.username if user else "Anonymous",
+            "best_score": round(row.best_score, 6) if row.best_score is not None else None,
+            "submission_count": row.sub_count,
+            "last_submission": row.last_time.isoformat() if row.last_time else None,
+        })
+
+    return {
+        "problem_code": code,
+        "metric": problem.metric,
+        "type": type,
+        "entries": entries,
+    }
+
+
+# ─── Contests ─────────────────────────────────────────────────────────────────
+@app.get("/api/contests", tags=["contests"])
+def list_contests(db: Session = Depends(get_db)):
+    contests = db.query(Contest).filter(Contest.is_public == True).all()
+    out = []
+    now = datetime.utcnow()
+    for c in contests:
+        out.append({
+            "id": c.id,
+            "name": c.name,
+            "description": c.description,
+            "start_time": c.start_time.isoformat(),
+            "end_time": c.end_time.isoformat(),
+            "problem_count": len(c.problems),
+            "status": "active" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
+        })
+    return out
+
+
+
+# ─── Admin Endpoints ──────────────────────────────────────────────────────────
+@app.get("/api/admin/problems", tags=["admin"])
+def admin_list_problems(
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Lấy danh sách tất cả các bài tập (kể cả bài ẩn) cho trang quản trị."""
+    problems = db.query(Problem).order_by(Problem.id.desc()).all()
+    out = []
+    for p in problems:
+        p_dir = DATASET_DIR / p.code
+        has_train = (p_dir / "train.csv").exists()
+        has_test = (p_dir / "X_test.csv").exists()
+        has_ans = (p_dir / "y_answer.csv").exists()
+        has_sample = (p_dir / "sample_submission.csv").exists()
+        
+        sub_count = db.query(Submission).filter(Submission.problem_id == p.id).count()
+        out.append({
+            "id": p.id,
+            "code": p.code,
+            "name": p.name,
+            "description": p.description,
+            "problem_type": p.problem_type,
+            "metric": p.metric,
+            "ac_threshold": p.ac_threshold,
+            "max_submissions_per_day": p.max_submissions_per_day,
+            "public_ratio": p.public_ratio,
+            "is_active": p.is_active,
+            "created_at": p.created_at.isoformat() if p.created_at else None,
+            "submission_count": sub_count,
+            "dataset_status": {
+                "complete": has_train and has_test and has_ans,
+                "has_train": has_train,
+                "has_test": has_test,
+                "has_answer": has_ans,
+                "has_sample": has_sample,
+            }
+        })
+    return out
+
+
+@app.post("/api/admin/problems/toggle-active/{code}", tags=["admin"])
+def admin_toggle_problem_active(
+    code: str,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Bật/tắt trạng thái mở bài tập cho thí sinh."""
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p:
+        raise HTTPException(404, f"Không tìm thấy bài tập mã {code}")
+    p.is_active = not p.is_active
+    db.commit()
+    db.refresh(p)
+    return {"code": p.code, "is_active": p.is_active, "name": p.name}
+
+
+@app.post("/api/admin/datasets/inspect-csv", tags=["admin"])
+async def admin_inspect_csv(
+    file: UploadFile = File(...),
+    admin: User = Depends(admin_required)
+):
+    """Kiểm tra nhanh file CSV, trả về danh sách cột, số dòng và preview 5 dòng."""
+    if not file.filename.endswith(('.csv', '.txt')):
+        raise HTTPException(400, "Vui lòng chọn file có định dạng CSV (.csv hoặc .txt)")
+    
+    content = await file.read()
+    try:
+        df = pd.read_csv(io.BytesIO(content), nrows=500)
+    except Exception as e:
+        raise HTTPException(400, f"Không thể đọc file CSV: {str(e)}")
+    
+    if df.empty or len(df.columns) == 0:
+        raise HTTPException(400, "File CSV không chứa dữ liệu hoặc không có cột nào.")
+    
+    # Tính tổng số dòng sơ bộ
+    lines = content.count(b'\n')
+    total_rows = max(len(df), lines - 1)
+    
+    # Gợi ý cột target phổ biến
+    lower_cols = [c.lower() for c in df.columns]
+    candidate_targets = ['target', 'label', 'class', 'survived', 'price', 'stroke', 'diagnosis', 'y', 'outcome']
+    suggested = None
+    for cand in candidate_targets:
+        if cand in lower_cols:
+            suggested = df.columns[lower_cols.index(cand)]
+            break
+    if not suggested:
+        suggested = df.columns[-1]  # Mặc định cột cuối cùng
+    
+    # Clean preview (chuyển NaN thành None để JSON serialize được)
+    preview_df = df.head(5).fillna("")
+    
+    # Lấy kiểu dữ liệu
+    dtypes = {}
+    for col in df.columns:
+        dt = str(df[col].dtype)
+        if 'int' in dt:
+            dtypes[col] = 'int64'
+        elif 'float' in dt:
+            dtypes[col] = 'float64'
+        else:
+            dtypes[col] = 'object'
+
+    return {
+        "filename": file.filename,
+        "row_count": total_rows,
+        "columns": list(df.columns),
+        "suggested_target": suggested,
+        "dtypes": dtypes,
+        "preview": preview_df.to_dict(orient="records"),
+    }
+
+
+@app.post("/api/admin/problems/create-auto-split", tags=["admin"])
+async def admin_create_problem_auto_split(
+    code: str = Form(...),
+    name: str = Form(...),
+    description: str = Form(""),
+    problem_type: str = Form("classification"),
+    metric: str = Form("accuracy"),
+    target_col: str = Form(...),
+    train_ratio: float = Form(0.8),
+    public_ratio: float = Form(0.3),
+    max_submissions_per_day: int = Form(10),
+    random_seed: int = Form(42),
+    dataset_file: UploadFile = File(...),
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """
+    Tạo bài tập mới và TỰ ĐỘNG TÁCH từ 1 file CSV gốc thành:
+      - train.csv: Chứa đủ features + target
+      - X_test.csv: Chỉ chứa features (đã bỏ target)
+      - y_answer.csv: Chứa đáp án ẩn chuẩn
+      - sample_submission.csv: File nộp bài mẫu
+    """
+    code = code.strip().upper()
+    if not code:
+        raise HTTPException(400, "Mã bài tập không được để trống")
+    if db.query(Problem).filter(Problem.code == code).first():
+        raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống. Vui lòng chọn mã khác.")
+    
+    content = await dataset_file.read()
+    try:
+        df = pd.read_csv(io.BytesIO(content))
+    except Exception as e:
+        raise HTTPException(400, f"Không thể đọc file CSV: {str(e)}")
+    
+    if target_col not in df.columns:
+        raise HTTPException(400, f"Không tìm thấy cột mục tiêu '{target_col}' trong các cột của file ({list(df.columns)})")
+    
+    if len(df) < 10:
+        raise HTTPException(400, "Dataset quá nhỏ (cần ít nhất 10 dòng dữ liệu).")
+    
+    # Loại bỏ các dòng có target là NaN
+    df = df.dropna(subset=[target_col]).reset_index(drop=True)
+    
+    # Xáo trộn và phân tách theo train_ratio
+    train_ratio = max(0.5, min(0.95, train_ratio))
+    df_shuffled = df.sample(frac=1, random_state=random_seed).reset_index(drop=True)
+    split_idx = int(len(df_shuffled) * train_ratio)
+    
+    train_df = df_shuffled.iloc[:split_idx].copy()
+    test_df = df_shuffled.iloc[split_idx:].reset_index(drop=True).copy()
+    
+    # X_test không có target
+    X_test_df = test_df.drop(columns=[target_col])
+    
+    # y_answer: Nếu có cột id, lưu cả id + target, nếu không chỉ lưu target
+    id_cols = [c for c in test_df.columns if c.lower() in ('id', 'index', 'stt', 'row_id')]
+    if id_cols:
+        y_ans_df = test_df[[id_cols[0], target_col]]
+        # Sample sub mẫu với giá trị đầu tiên của target
+        sample_val = train_df[target_col].iloc[0]
+        sample_sub_df = pd.DataFrame({id_cols[0]: test_df[id_cols[0]], target_col: sample_val})
+    else:
+        y_ans_df = test_df[[target_col]]
+        sample_val = train_df[target_col].iloc[0]
+        sample_sub_df = pd.DataFrame({target_col: [sample_val] * len(test_df)})
+    
+    # Lưu vào thư mục backend/datasets/{code}/
+    prob_dir = DATASET_DIR / code
+    prob_dir.mkdir(parents=True, exist_ok=True)
+    
+    train_path = prob_dir / "train.csv"
+    test_path = prob_dir / "X_test.csv"
+    ans_path = prob_dir / "y_answer.csv"
+    sample_path = prob_dir / "sample_submission.csv"
+    
+    train_df.to_csv(train_path, index=False)
+    X_test_df.to_csv(test_path, index=False)
+    y_ans_df.to_csv(ans_path, index=False)
+    sample_sub_df.to_csv(sample_path, index=False)
+    
+    # Lưu vào cơ sở dữ liệu
+    prob = Problem(
+        code=code,
+        name=name.strip(),
+        description=description.strip() or f"Mô tả bài toán {name}. Hãy huấn luyện mô hình dự đoán cột `{target_col}`.",
+        problem_type=problem_type,
+        metric=metric,
+        ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
+        max_submissions_per_day=max_submissions_per_day,
+        public_ratio=max(0.1, min(0.9, public_ratio)),
+        train_file=str(train_path),
+        test_file=str(test_path),
+        answer_file=str(ans_path),
+        is_active=True
+    )
+    db.add(prob)
+    db.commit()
+    db.refresh(prob)
+    
+    return {
+        "success": True,
+        "message": f"Tạo bài tập {code} thành công với bộ dữ liệu tự động tách!",
+        "problem": {
+            "id": prob.id,
+            "code": prob.code,
+            "name": prob.name,
+            "problem_type": prob.problem_type,
+            "metric": prob.metric,
+            "n_train": len(train_df),
+            "n_test": len(test_df),
+            "target_col": target_col,
+            "columns": list(X_test_df.columns),
+        }
+    }
+
+
+@app.post("/api/admin/problems/create-manual", tags=["admin"])
+async def admin_create_problem_manual(
+    code: str = Form(...),
+    name: str = Form(...),
+    description: str = Form(""),
+    problem_type: str = Form("classification"),
+    metric: str = Form("accuracy"),
+    public_ratio: float = Form(0.3),
+    max_submissions_per_day: int = Form(10),
+    train_file: UploadFile = File(...),
+    test_file: UploadFile = File(...),
+    answer_file: UploadFile = File(...),
+    sample_sub_file: Optional[UploadFile] = File(None),
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Tạo bài tập với bộ dữ liệu upload thủ công từng file."""
+    code = code.strip().upper()
+    if not code:
+        raise HTTPException(400, "Mã bài tập không được để trống")
+    if db.query(Problem).filter(Problem.code == code).first():
+        raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống.")
+    
+    prob_dir = DATASET_DIR / code
+    prob_dir.mkdir(parents=True, exist_ok=True)
+    
+    train_path = prob_dir / "train.csv"
+    test_path = prob_dir / "X_test.csv"
+    ans_path = prob_dir / "y_answer.csv"
+    sample_path = prob_dir / "sample_submission.csv"
+    
+    with open(train_path, "wb") as f:
+        shutil.copyfileobj(train_file.file, f)
+    with open(test_path, "wb") as f:
+        shutil.copyfileobj(test_file.file, f)
+    with open(ans_path, "wb") as f:
+        shutil.copyfileobj(answer_file.file, f)
+    
+    if sample_sub_file:
+        with open(sample_path, "wb") as f:
+            shutil.copyfileobj(sample_sub_file.file, f)
+    else:
+        # Tự sinh sample submission từ answer_file
+        try:
+            ans_df = pd.read_csv(ans_path)
+            sample_df = ans_df.copy()
+            # Điền giá trị đầu tiên cho cột target
+            if len(sample_df.columns) == 1:
+                sample_df.iloc[:, 0] = sample_df.iloc[0, 0]
+            elif len(sample_df.columns) >= 2:
+                sample_df.iloc[:, 1] = sample_df.iloc[0, 1]
+            sample_df.to_csv(sample_path, index=False)
+        except Exception:
+            pass
+
+    prob = Problem(
+        code=code,
+        name=name.strip(),
+        description=description.strip(),
+        problem_type=problem_type,
+        metric=metric,
+        ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
+        max_submissions_per_day=max_submissions_per_day,
+        public_ratio=max(0.1, min(0.9, public_ratio)),
+        train_file=str(train_path),
+        test_file=str(test_path),
+        answer_file=str(ans_path),
+        is_active=True
+    )
+    db.add(prob)
+    db.commit()
+    db.refresh(prob)
+
+    return {
+        "success": True,
+        "message": f"Tạo bài tập {code} thành công với các file thủ công!",
+        "problem": {
+            "id": prob.id,
+            "code": prob.code,
+            "name": prob.name,
+        }
+    }
+
+
+@app.get("/api/admin/problems/{code}/export-dataset", tags=["admin"])
+def admin_export_dataset(
+    code: str,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Đóng gói và tải về file ZIP chứa trọn bộ dataset của bài tập cho Admin kiểm tra."""
+    prob_dir = DATASET_DIR / code
+    if not prob_dir.exists():
+        raise HTTPException(404, f"Không tìm thấy thư mục dataset của bài {code}")
+    
+    zip_buffer = io.BytesIO()
+    with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
+        for f in prob_dir.iterdir():
+            if f.is_file():
+                zf.write(f, arcname=f.name)
+    
+    zip_buffer.seek(0)
+    return StreamingResponse(
+        zip_buffer,
+        media_type="application/zip",
+        headers={"Content-Disposition": f"attachment; filename=dataset_{code}.zip"}
+    )
+
+
+# ─── Admin User Management ───────────────────────────────────────────────────
+class BatchGenerateUsersIn(BaseModel):
+    count: int = 10
+    prefix: str = "contestant"
+    expiry_mode: str = "3_months"  # '3_months' | 'days' | 'permanent'
+    expiry_days: Optional[int] = 90
+
+class ExportUsersIn(BaseModel):
+    users: Optional[List[dict]] = None
+
+
+@app.get("/api/admin/users", tags=["admin"])
+def admin_list_users(
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Lấy danh sách tất cả người dùng kèm số bài nộp và thời hạn sử dụng."""
+    users = db.query(User).order_by(User.id.desc()).all()
+    now = datetime.utcnow()
+    out = []
+    for u in users:
+        sub_count = db.query(Submission).filter(Submission.user_id == u.id).count()
+        is_expired = bool(u.expires_at and now > u.expires_at)
+        out.append({
+            "id": u.id,
+            "username": u.username,
+            "email": u.email,
+            "is_admin": u.is_admin,
+            "is_active": u.is_active,
+            "created_at": u.created_at.isoformat() if u.created_at else None,
+            "expires_at": u.expires_at.isoformat() if u.expires_at else None,
+            "is_expired": is_expired,
+            "submission_count": sub_count,
+        })
+    return out
+
+
+@app.post("/api/admin/users/batch-generate", tags=["admin"])
+def admin_batch_generate_users(
+    data: BatchGenerateUsersIn,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Tự động sinh hàng loạt tài khoản thi đấu kèm mật khẩu ngẫu nhiên và ngày hết hạn."""
+    import secrets
+    count = max(1, min(200, data.count))
+    prefix = data.prefix.strip().lower() or "contestant"
+    
+    now = datetime.utcnow()
+    if data.expiry_mode == "3_months":
+        expires_at = now + timedelta(days=90)
+    elif data.expiry_mode == "days":
+        days = max(1, data.expiry_days or 90)
+        expires_at = now + timedelta(days=days)
+    else:  # permanent
+        expires_at = None
+
+    existing_users = {u.username for u in db.query(User.username).all()}
+    pwd_chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"
+    
+    created_list = []
+    curr_idx = 1
+    
+    for _ in range(count):
+        while True:
+            username = f"{prefix}_{curr_idx:02d}" if count < 100 else f"{prefix}_{curr_idx:03d}"
+            curr_idx += 1
+            if username not in existing_users:
+                existing_users.add(username)
+                break
+        
+        raw_password = "".join(secrets.choice(pwd_chars) for _ in range(8))
+        email = f"{username}@aijudge.vn"
+        
+        user = User(
+            username=username,
+            email=email,
+            password_hash=hash_password(raw_password),
+            is_admin=False,
+            is_active=True,
+            expires_at=expires_at,
+            created_at=now
+        )
+        db.add(user)
+        created_list.append({
+            "username": username,
+            "password": raw_password,
+            "email": email,
+            "expires_at": expires_at.strftime("%d/%m/%Y %H:%M") if expires_at else "Vĩnh viễn",
+            "created_at": now.strftime("%d/%m/%Y %H:%M")
+        })
+        
+    db.commit()
+    return {
+        "success": True,
+        "count": len(created_list),
+        "expires_at": expires_at.isoformat() if expires_at else None,
+        "users": created_list
+    }
+
+
+@app.post("/api/admin/users/export-excel", tags=["admin"])
+def admin_export_excel(
+    data: ExportUsersIn,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Xuất danh sách tài khoản ra file Excel .xlsx chuyên nghiệp."""
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
+    
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Danh sách tài khoản"
+    
+    headers = ["STT", "Tên đăng nhập (Username)", "Mật khẩu ban đầu (Password)", "Email", "Thời hạn sử dụng (Expiry)", "Ngày tạo"]
+    ws.append(headers)
+    
+    header_fill = PatternFill(start_color="1F4E79", end_color="1F4E79", fill_type="solid")
+    header_font = Font(name="Calibri", size=11, bold=True, color="FFFFFF")
+    thin_border = Border(
+        left=Side(style='thin', color='D9D9D9'),
+        right=Side(style='thin', color='D9D9D9'),
+        top=Side(style='thin', color='D9D9D9'),
+        bottom=Side(style='thin', color='D9D9D9')
+    )
+    
+    for col_num in range(1, len(headers) + 1):
+        cell = ws.cell(row=1, column=col_num)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        
+    rows_data = []
+    if data.users and len(data.users) > 0:
+        rows_data = data.users
+    else:
+        all_users = db.query(User).filter(User.is_admin == False).order_by(User.id.desc()).all()
+        for u in all_users:
+            exp_text = u.expires_at.strftime("%d/%m/%Y") if u.expires_at else "Vĩnh viễn"
+            rows_data.append({
+                "username": u.username,
+                "password": "[Đã mã hóa - chỉ xem lúc vừa tạo]",
+                "email": u.email,
+                "expires_at": exp_text,
+                "created_at": u.created_at.strftime("%d/%m/%Y %H:%M") if u.created_at else ""
+            })
+            
+    for idx, u in enumerate(rows_data, start=1):
+        ws.append([
+            idx,
+            u.get("username", ""),
+            u.get("password", ""),
+            u.get("email", ""),
+            u.get("expires_at", "Vĩnh viễn"),
+            u.get("created_at", "")
+        ])
+        for col_num in range(1, len(headers) + 1):
+            cell = ws.cell(row=idx + 1, column=col_num)
+            cell.border = thin_border
+            if col_num in (1, 5, 6):
+                cell.alignment = Alignment(horizontal="center")
+
+    for col in ws.columns:
+        max_len = max(len(str(cell.value or '')) for cell in col)
+        col_letter = openpyxl.utils.get_column_letter(col[0].column)
+        ws.column_dimensions[col_letter].width = max(max_len + 4, 14)
+        
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    
+    filename = f"tai_khoan_aijudge_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.xlsx"
+    return StreamingResponse(
+        output,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename={filename}"}
+    )
+
+
+@app.delete("/api/admin/users/{user_id}", tags=["admin"])
+def admin_delete_user(
+    user_id: int,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Xóa tài khoản người dùng và toàn bộ bài nộp liên quan."""
+    if user_id == admin.id:
+        raise HTTPException(400, "Không thể tự xóa tài khoản Admin đang đăng nhập.")
+    
+    target_user = db.query(User).filter(User.id == user_id).first()
+    if not target_user:
+        raise HTTPException(404, "Không tìm thấy người dùng này.")
+        
+    db.query(Submission).filter(Submission.user_id == user_id).delete()
+    db.delete(target_user)
+    db.commit()
+    return {"success": True, "message": f"Đã xóa tài khoản '{target_user.username}'"}
+
+
+@app.post("/api/admin/users/cleanup-expired", tags=["admin"])
+def admin_cleanup_expired_users(
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    """Tự động dọn dẹp (xóa) toàn bộ các tài khoản đã quá hạn sử dụng."""
+    now = datetime.utcnow()
+    expired_users = db.query(User).filter(
+        User.expires_at.isnot(None),
+        User.expires_at < now,
+        User.is_admin == False
+    ).all()
+    
+    count = len(expired_users)
+    for u in expired_users:
+        db.query(Submission).filter(Submission.user_id == u.id).delete()
+        db.delete(u)
+        
+    db.commit()
+    return {"success": True, "deleted_count": count, "message": f"Đã dọn dẹp {count} tài khoản quá hạn."}
+
+
+# ─── Serve React Static Build (Optional production bundle) ────────────────────
+REACT_DIST = BASE_DIR.parent / "frontend-react" / "dist"
+if REACT_DIST.exists():
+    app.mount("/assets", StaticFiles(directory=str(REACT_DIST / "assets")), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        # Don't intercept API routes
+        if full_path.startswith("api"):
+            raise HTTPException(404, "API endpoint not found")
+        file_path = REACT_DIST / full_path
+        if file_path.is_file():
+            return FileResponse(file_path)
+        return FileResponse(REACT_DIST / "index.html")
+
+
+if __name__ == "__main__":
+    import uvicorn
+    print("[+] AI Judge Backend starting at http://127.0.0.1:8000")
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)

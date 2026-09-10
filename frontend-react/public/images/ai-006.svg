@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg6" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#120a1f"/>
+      <stop offset="50%" stop-color="#1a0e2d"/>
+      <stop offset="100%" stop-color="#08040f"/>
+    </linearGradient>
+    <linearGradient id="nlpGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a855f7"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+    <filter id="glow6" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="675" fill="url(#bg6)"/>
+  
+  <g opacity="0.10" stroke="#c084fc" stroke-width="1">
+    <line x1="0" y1="135" x2="1200" y2="135"/>
+    <line x1="0" y1="270" x2="1200" y2="270"/>
+    <line x1="0" y1="405" x2="1200" y2="405"/>
+    <line x1="0" y1="540" x2="1200" y2="540"/>
+    <line x1="300" y1="0" x2="300" y2="675"/>
+    <line x1="600" y1="0" x2="600" y2="675"/>
+    <line x1="900" y1="0" x2="900" y2="675"/>
+  </g>
+
+  <!-- Title -->
+  <text x="600" y="70" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="28" font-weight="800" fill="#c084fc" letter-spacing="2">VIETNAMESE NLP: SENTIMENT CLASSIFICATION</text>
+  <text x="600" y="102" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="16" fill="#a892bf">TEXT TOKENIZATION, TF-IDF / EMBEDDINGS &amp; F1-MACRO EVALUATION</text>
+
+  <!-- Box 1: Input Text -->
+  <g transform="translate(60, 150)">
+    <rect width="320" height="450" rx="8" fill="#1e1233" stroke="#3b2361" stroke-width="1.5"/>
+    <text x="160" y="40" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="17" font-weight="700" fill="#c084fc">RAW TEXT CORPUS</text>
+    
+    <g transform="translate(20, 65)">
+      <rect width="280" height="95" rx="6" fill="#281845" stroke="#a855f7" stroke-width="1"/>
+      <text x="15" y="25" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#00ffaa">Sample 1: [Positive]</text>
+      <text x="15" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">"Sản phẩm dùng rất tốt, đóng gói</text>
+      <text x="15" y="68" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">cẩn thận, giao hàng siêu nhanh!"</text>
+    </g>
+
+    <g transform="translate(20, 175)">
+      <rect width="280" height="95" rx="6" fill="#281845" stroke="#ff4444" stroke-width="1"/>
+      <text x="15" y="25" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#ff4444">Sample 2: [Negative]</text>
+      <text x="15" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">"Chất lượng quá kém, không đúng</text>
+      <text x="15" y="68" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">với mô tả, thất vọng toàn tập."</text>
+    </g>
+
+    <g transform="translate(20, 285)">
+      <rect width="280" height="95" rx="6" fill="#281845" stroke="#ffaa00" stroke-width="1"/>
+      <text x="15" y="25" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#ffaa00">Sample 3: [Neutral]</text>
+      <text x="15" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">"Hàng nhận đủ số lượng, tạm ổn</text>
+      <text x="15" y="68" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">trong tầm giá tiền."</text>
+    </g>
+  </g>
+
+  <!-- Box 2: NLP Pipeline -->
+  <g transform="translate(420, 150)">
+    <rect width="360" height="450" rx="8" fill="#1e1233" stroke="#3b2361" stroke-width="1.5"/>
+    <text x="180" y="40" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="17" font-weight="700" fill="#a855f7">NLP FEATURE PIPELINE</text>
+    
+    <!-- Step 1 -->
+    <g transform="translate(25, 65)">
+      <rect width="310" height="70" rx="6" fill="#281845" stroke="#a855f7" stroke-width="1"/>
+      <text x="15" y="24" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#c084fc">1. Vietnamese Tokenization (PyVi / Underthesea)</text>
+      <text x="15" y="48" font-family="monospace" font-size="12" fill="#00e5ff">['sản_phẩm', 'rất_tốt', 'đóng_gói', 'siêu_nhanh']</text>
+    </g>
+
+    <!-- Arrow -->
+    <line x1="180" y1="145" x2="180" y2="165" stroke="#a855f7" stroke-width="2" stroke-dasharray="3"/>
+
+    <!-- Step 2 -->
+    <g transform="translate(25, 175)">
+      <rect width="310" height="85" rx="6" fill="#281845" stroke="#ec4899" stroke-width="1"/>
+      <text x="15" y="24" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#ec4899">2. Vectorization (TF-IDF / PhoBERT)</text>
+      <text x="15" y="48" font-family="monospace" font-size="12" fill="#fff">TF-IDF Matrix: (N x 5000 n-grams)</text>
+      <text x="15" y="68" font-family="monospace" font-size="12" fill="#ffaa00">Sparse Vector: [0.0, 0.42, 0.0, 0.81, ...]</text>
+    </g>
+
+    <!-- Arrow -->
+    <line x1="180" y1="270" x2="180" y2="290" stroke="#ec4899" stroke-width="2" stroke-dasharray="3"/>
+
+    <!-- Step 3 -->
+    <g transform="translate(25, 300)">
+      <rect width="310" height="110" rx="6" fill="#281845" stroke="#00ffaa" stroke-width="1.2"/>
+      <text x="15" y="24" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#00ffaa">3. Classifier Model (Naive Bayes / SVM / BERT)</text>
+      <text x="15" y="48" font-family="'Source Sans Pro', sans-serif" font-size="12" fill="#fff">Softmax Probability Distribution:</text>
+      <text x="15" y="72" font-family="monospace" font-size="13" font-weight="bold" fill="#00ffaa">P(positive) = 0.94</text>
+      <text x="15" y="92" font-family="monospace" font-size="13" fill="#ff4444">P(negative) = 0.06</text>
+    </g>
+  </g>
+
+  <!-- Box 3: Evaluation F1 -->
+  <g transform="translate(820, 150)">
+    <rect width="320" height="450" rx="8" fill="#1e1233" stroke="#3b2361" stroke-width="1.5"/>
+    <text x="160" y="40" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="17" font-weight="700" fill="#ec4899">METRIC: F1-MACRO</text>
+
+    <!-- Confusion Matrix Card -->
+    <g transform="translate(25, 70)">
+      <rect width="270" height="180" rx="6" fill="#281845" stroke="#3b2361" stroke-width="1"/>
+      <text x="135" y="25" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#fff">Confusion Matrix</text>
+      
+      <!-- Table grid -->
+      <rect x="50" y="45" width="80" height="50" fill="#00ffaa" opacity="0.25" stroke="#00ffaa"/>
+      <text x="90" y="75" text-anchor="middle" font-family="monospace" font-size="15" font-weight="bold" fill="#00ffaa">TP: 88</text>
+
+      <rect x="140" y="45" width="80" height="50" fill="#ff4444" opacity="0.15" stroke="#ff4444"/>
+      <text x="180" y="75" text-anchor="middle" font-family="monospace" font-size="15" fill="#ff4444">FP: 12</text>
+
+      <rect x="50" y="105" width="80" height="50" fill="#ff4444" opacity="0.15" stroke="#ff4444"/>
+      <text x="90" y="135" text-anchor="middle" font-family="monospace" font-size="15" fill="#ff4444">FN: 8</text>
+
+      <rect x="140" y="105" width="80" height="50" fill="#00ffaa" opacity="0.25" stroke="#00ffaa"/>
+      <text x="180" y="135" text-anchor="middle" font-family="monospace" font-size="15" font-weight="bold" fill="#00ffaa">TN: 92</text>
+    </g>
+
+    <g transform="translate(25, 270)">
+      <rect width="270" height="135" rx="6" fill="#281845" stroke="#00ffaa" stroke-width="1.5"/>
+      <text x="135" y="30" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="13" font-weight="bold" fill="#00ffaa">SCORE BREAKDOWN</text>
+      <text x="20" y="60" font-family="monospace" font-size="13" fill="#fff">Precision: <tspan fill="#00ffaa">0.880</tspan></text>
+      <text x="20" y="85" font-family="monospace" font-size="13" fill="#fff">Recall:    <tspan fill="#00ffaa">0.916</tspan></text>
+      <text x="20" y="112" font-family="monospace" font-size="15" font-weight="bold" fill="#00ffaa">F1-Score:  <tspan fill="#00ffaa">0.898 (89.8%)</tspan></text>
+    </g>
+  </g>
+</svg>

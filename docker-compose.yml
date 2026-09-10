@@ -1,0 +1,21 @@
+version: "3.9"
+
+services:
+  backend:
+    build: ./backend
+    container_name: aijudge-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=sqlite:///./data/aijudge.db
+      - SECRET_KEY=CHANGE_THIS_TO_A_LONG_RANDOM_STRING_IN_PRODUCTION
+      - UPLOAD_DIR=/app/data/uploads
+      - DATASET_DIR=/app/data/datasets
+    volumes:
+      - ./data:/app/data
+      - ./frontend:/app/frontend   # serve static files
+    restart: unless-stopped
+
+# Volume for persistent data
+volumes:
+  data:

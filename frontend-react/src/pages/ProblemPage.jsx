@@ -214,7 +214,7 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
           {user ? (
             <>
               <a
-                href={`http://localhost:8000/api/problems/${code}/download/train`}
+                href={`${API.base}/api/problems/${code}/download/train`}
                 className="btn btn-primary"
                 style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem' }}
                 download
@@ -222,7 +222,7 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
                 Tải train.csv (có nhãn)
               </a>
               <a
-                href={`http://localhost:8000/api/problems/${code}/download/test`}
+                href={`${API.base}/api/problems/${code}/download/test`}
                 className="btn"
                 style={{ textAlign: 'center', padding: '6px 10px', fontSize: '0.82rem' }}
                 download
@@ -309,9 +309,9 @@ function KaggleDataExplorer({ problem, meta, user }) {
   const isTrain = selectedFile.includes('train');
   const isTest = selectedFile.includes('test') || selectedFile.includes('X_test');
   const downloadUrl = isTrain
-    ? `http://localhost:8000/api/problems/${code}/download/train`
+    ? `${API.base}/api/problems/${code}/download/train`
     : isTest
-    ? `http://localhost:8000/api/problems/${code}/download/test`
+    ? `${API.base}/api/problems/${code}/download/test`
     : null;
 
   return (

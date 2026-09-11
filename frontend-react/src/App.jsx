@@ -13,6 +13,7 @@ import { LoginPage, RegisterPage } from './pages/AuthPages';
 import AdminProblemsPage from './pages/AdminProblemsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
 import AdminContestsPage from './pages/AdminContestsPage';
+import AdminBlogsPage from './pages/AdminBlogsPage';
 import UsersPage from './pages/UsersPage';
 import AboutPage from './pages/AboutPage';
 import FAQPage from './pages/FAQPage';
@@ -51,6 +52,7 @@ function AppLayout() {
         <Route path="/admin/problems" element={<AdminProblemsPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
         <Route path="/admin/contests" element={<AdminContestsPage />} />
+        <Route path="/admin/blogs" element={<AdminBlogsPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/faq" element={<FAQPage />} />

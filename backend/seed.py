@@ -15,7 +15,7 @@ import bcrypt
 import urllib.request
 from pathlib import Path
 from datetime import datetime, timedelta
-from models import Base, User, Problem, Submission, Contest, ContestProblem
+from models import Base, User, Problem, Submission, Contest, ContestProblem, Blog
 
 
 def hash_password(password: str) -> str:
@@ -160,6 +160,37 @@ FALLBACK_DIABETES = """Pregnancies,Glucose,BloodPressure,SkinThickness,Insulin,B
 
 def seed_database(db, dataset_dir: Path, upload_dir: Path):
     """Seed data if database is empty."""
+    # Đảm bảo có blog mẫu nếu bảng Blog còn trống
+    if db.query(Blog).count() == 0:
+        admin_user = db.query(User).filter(User.username == "admin").first()
+        contest_obj = db.query(Contest).first()
+        if admin_user:
+            blog1 = Blog(
+                title="Khởi động Hệ thống Chấm thi Học máy Tự động AI Judge",
+                body="""AI Judge là nền tảng chấm thi học máy tự động trực tuyến theo tiêu chuẩn Kaggle.
+Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, Random Forest, Decision Tree, Neural Networks...) trên máy tính cá nhân hoặc Google Colab, sau đó nộp file predictions.csv để hệ thống chấm điểm tức thì.
+Điểm số Public Leaderboard (30% test set) được cập nhật ngay lập tức sau mỗi lần nộp. Điểm Private Leaderboard (70% test set) sẽ được công bố sau khi kỳ thi kết thúc.""",
+                author_id=admin_user.id,
+                contest_id=contest_obj.id if contest_obj else None,
+                is_sticky=True,
+                is_published=True
+            )
+            blog2 = Blog(
+                title="Quy định định dạng file nộp bài (predictions.csv)",
+                body="""Để kết quả nộp bài được ghi nhận chính xác và tránh lỗi hệ thống, thí sinh cần lưu ý:
+1. File nộp phải ở định dạng CSV (UTF-8) hoặc dán trực tiếp nội dung CSV vào khung nộp bài.
+2. Khớp đúng tên cột kết quả (ví dụ: Survived cho Titanic, Species cho Iris, Outcome cho Tiểu đường...).
+3. Số dòng dự đoán phải khớp chính xác số dòng của file test (không tính dòng tiêu đề).
+4. Mỗi thí sinh có giới hạn số lần nộp mỗi ngày để rèn luyện tư duy tránh Overfitting trên Public test.""",
+                author_id=admin_user.id,
+                contest_id=None,
+                is_sticky=False,
+                is_published=True
+            )
+            db.add_all([blog1, blog2])
+            db.commit()
+            print("[+] Da tao cac blog mac dinh cho AI Judge!")
+
     if db.query(Problem).count() > 0:
         return
 
@@ -660,6 +691,45 @@ Thang điểm đánh giá:
         db.add(cp)
     db.commit()
 
-    print("[+] Da tao xong toan bo cac bai tap AI va dataset hoan thien!")
+    # 4. Blogs & Announcements
+    if db.query(Blog).count() == 0:
+        blog1 = Blog(
+            title="Khởi động Hệ thống Chấm thi Học máy Tự động AI Judge",
+            body="""AI Judge là nền tảng chấm thi học máy tự động trực tuyến theo tiêu chuẩn Kaggle.
+Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, Random Forest, Decision Tree, Neural Networks...) trên máy tính cá nhân hoặc Google Colab, sau đó nộp file predictions.csv để hệ thống chấm điểm tức thì.
+Điểm số Public Leaderboard (30% test set) được cập nhật ngay lập tức sau mỗi lần nộp. Điểm Private Leaderboard (70% test set) sẽ được công bố sau khi kỳ thi kết thúc.""",
+            author_id=admin.id,
+            contest_id=contest.id,
+            is_sticky=True,
+            is_published=True
+        )
+        blog2 = Blog(
+            title="Quy định định dạng file nộp bài (predictions.csv)",
+            body="""Để kết quả nộp bài được ghi nhận chính xác và tránh lỗi hệ thống, thí sinh cần lưu ý:
+1. File nộp phải ở định dạng CSV (UTF-8) hoặc dán trực tiếp nội dung CSV vào khung nộp bài.
+2. Khớp đúng tên cột kết quả (ví dụ: Survived cho Titanic, Species cho Iris, Outcome cho Tiểu đường...).
+3. Số dòng dự đoán phải khớp chính xác số dòng của file test (không tính dòng tiêu đề).
+4. Mỗi thí sinh có giới hạn số lần nộp mỗi ngày để rèn luyện tư duy tránh Overfitting trên Public test.""",
+            author_id=admin.id,
+            contest_id=None,
+            is_sticky=False,
+            is_published=True
+        )
+        db.add_all([blog1, blog2])
+        db.commit()
+
+    print("[+] Da tao xong toan bo cac bai tap AI, contest va blog hoan thien!")
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(Path(__file__).parent))
+    from main import SessionLocal
+    data_dir = Path(__file__).parent / "dataset"
+    up_dir = Path(__file__).parent / "uploads"
+    s = SessionLocal()
+    try:
+        seed_database(s, data_dir, up_dir)
+    finally:
+        s.close()
 
 

@@ -366,6 +366,59 @@ export const API = {
     });
     if (!r.ok) throw new Error((await r.json()).detail || 'Lỗi khi đổi trạng thái công bố điểm');
     return r.json();
+  },
+
+  // ===== Blogs & Announcements =====
+  async getBlogs(params = {}) {
+    try {
+      const qs = new URLSearchParams(params).toString();
+      const r = await fetch(`${API_BASE}/api/blogs${qs ? `?${qs}` : ''}`);
+      if (!r.ok) return [];
+      return r.json();
+    } catch {
+      return [];
+    }
+  },
+
+  async getBlog(id) {
+    const r = await fetch(`${API_BASE}/api/blogs/${id}`);
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không tìm thấy bài viết');
+    return r.json();
+  },
+
+  async createBlog(data, token) {
+    const r = await fetch(`${API_BASE}/api/admin/blogs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không thể tạo bài viết');
+    return r.json();
+  },
+
+  async updateBlog(id, data, token) {
+    const r = await fetch(`${API_BASE}/api/admin/blogs/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(data)
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không thể cập nhật bài viết');
+    return r.json();
+  },
+
+  async deleteBlog(id, token) {
+    const r = await fetch(`${API_BASE}/api/admin/blogs/${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    if (!r.ok) throw new Error((await r.json()).detail || 'Không thể xóa bài viết');
+    return r.json();
   }
 };
 

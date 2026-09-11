@@ -283,3 +283,27 @@ class TestSubmissionsAndScoringAPI:
         # 8. Unauthenticated download attempt -> 401
         dl_anon_res = client.get(f"/api/submissions/{sub_id}/download")
         assert dl_anon_res.status_code == 401
+
+    def test_submission_cooldown_rate_limit(self, monkeypatch):
+        import main
+        monkeypatch.setattr(main, "SUBMISSION_COOLDOWN_SECONDS", 10)
+        t1 = get_token("contestant_01", "pass123456")
+        ans_text = (DATASET_DIR / "AI-001" / "y_answer.csv").read_text(encoding="utf-8")
+        truth_lines = [l.strip() for l in ans_text.splitlines() if l.strip()][1:]
+        sub_body = {"text": "\n".join(truth_lines), "description": "Cooldown test"}
+
+        # 1. First submission succeeds
+        r1 = client.post("/api/problems/AI-001/submit", data=sub_body, headers={"Authorization": f"Bearer {t1}"})
+        assert r1.status_code == 200
+
+        # 2. Immediate second submission triggers 429 Cooldown
+        r2 = client.post("/api/problems/AI-001/submit", data=sub_body, headers={"Authorization": f"Bearer {t1}"})
+        assert r2.status_code == 429
+        assert "Thao tác quá nhanh" in r2.json()["detail"]
+
+        # 3. Admin is exempt from cooldown
+        t_admin = get_token("admin", "admin123456")
+        r_admin1 = client.post("/api/problems/AI-001/submit", data=sub_body, headers={"Authorization": f"Bearer {t_admin}"})
+        assert r_admin1.status_code == 200
+        r_admin2 = client.post("/api/problems/AI-001/submit", data=sub_body, headers={"Authorization": f"Bearer {t_admin}"})
+        assert r_admin2.status_code == 200

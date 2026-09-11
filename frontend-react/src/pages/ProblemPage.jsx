@@ -920,10 +920,20 @@ export default function ProblemPage() {
   const [text, setText] = useState('');
   const [desc, setDesc] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [mySubmissions, setMySubmissions] = useState([]);
   const fileRef = useRef();
+
+  // Cooldown countdown timer
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown(prev => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
 
   // Preview Modal State
   const [previewSub, setPreviewSub] = useState(null);
@@ -968,6 +978,10 @@ export default function ProblemPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!user) { setError('Vui lòng đăng nhập trước khi nộp bài.'); return; }
+    if (cooldown > 0) {
+      setError(`Thao tác quá nhanh! Vui lòng chờ ${cooldown}s trước khi nộp bài tiếp.`);
+      return;
+    }
     setSubmitting(true); setError(''); setResult(null);
     try {
       const fd = new FormData();
@@ -977,10 +991,16 @@ export default function ProblemPage() {
       else fd.append('text', text);
       const res = await API.submitProblem(code, fd, token);
       setResult(res);
+      setCooldown(10); // Khởi động 10s cooldown
       setActiveTab('mysubmissions');
       API.mySubmissions(code, token).then(setMySubmissions).catch(() => {});
     } catch (err) {
-      setError(err.message || 'Có lỗi xảy ra khi nộp bài.');
+      const msg = err.message || 'Có lỗi xảy ra khi nộp bài.';
+      setError(msg);
+      const match = msg.match(/(\d+)s/);
+      if (match) {
+        setCooldown(parseInt(match[1]));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -1336,12 +1356,13 @@ export default function ProblemPage() {
 
                       <button
                         type="submit"
-                        disabled={submitting || (submitMode === 'file' ? !file : !text.trim())}
+                        disabled={submitting || cooldown > 0 || (submitMode === 'file' ? !file : !text.trim())}
                         className="btn btn-primary"
                         style={{
-                          minWidth: 160, padding: '9px 20px', fontSize: '0.9rem', fontWeight: 700,
+                          minWidth: 180, padding: '9px 20px', fontSize: '0.9rem', fontWeight: 700,
                           display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                          opacity: submitting ? 0.85 : 1, transition: 'opacity 0.2s'
+                          opacity: (submitting || cooldown > 0) ? 0.75 : 1, transition: 'all 0.2s',
+                          cursor: (submitting || cooldown > 0) ? 'not-allowed' : 'pointer'
                         }}
                       >
                         {submitting ? (
@@ -1354,8 +1375,22 @@ export default function ProblemPage() {
                             }} />
                             Đang xử lý...
                           </>
-                        ) : 'Nộp bài dự đoán'}
+                        ) : cooldown > 0 ? (
+                          `Vui lòng chờ (${cooldown}s)...`
+                        ) : (
+                          'Nộp bài dự đoán'
+                        )}
                       </button>
+
+                      {cooldown > 0 && (
+                        <div style={{
+                          marginTop: 10, fontSize: '0.85rem', color: '#f5a623',
+                          display: 'flex', alignItems: 'center', gap: 6
+                        }}>
+                          <span>⏳</span>
+                          <span>Hệ thống áp dụng giới hạn giãn cách. Vui lòng chờ <b>{cooldown}s</b> trước khi nộp lần tiếp theo.</span>
+                        </div>
+                      )}
                     </form>
                   )}
                 </div>

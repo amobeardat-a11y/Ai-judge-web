@@ -28,7 +28,7 @@ from pydantic import BaseModel, EmailStr, ConfigDict
 from sqlalchemy import create_engine, func, and_, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from models import Base, User, Problem, Submission, Contest, ContestProblem
+from models import Base, User, Problem, Submission, Contest, ContestProblem, Blog
 from scorer import score_submission, determine_verdict
 from seed import seed_database
 
@@ -46,6 +46,7 @@ ALGORITHM       = "HS256"
 TOKEN_EXPIRE     = 60 * 24 * 7  # 7 days
 UPLOAD_DIR       = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
 DATASET_DIR      = Path(os.getenv("DATASET_DIR", BASE_DIR / "datasets"))
+SUBMISSION_COOLDOWN_SECONDS = int(os.getenv("SUBMISSION_COOLDOWN_SECONDS", "10"))  # Giãn cách tối thiểu giữa 2 lần nộp
 
 # ─── Security: Phát hiện secret key mặc định (nguy hiểm ở production) ─────────
 _IS_PRODUCTION = os.getenv("DATABASE_URL", "").startswith("postgresql")
@@ -247,6 +248,26 @@ class ProblemOut(BaseModel):
     avg_score: Optional[float] = None
     model_config = ConfigDict(from_attributes=True)
 
+class BlogIn(BaseModel):
+    title: str
+    body: str
+    contest_id: Optional[int] = None
+    is_sticky: Optional[bool] = False
+    is_published: Optional[bool] = True
+
+class BlogOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    author: str
+    author_rank: str
+    contest_id: Optional[int] = None
+    contest_name: Optional[str] = None
+    is_sticky: bool
+    is_published: bool
+    created_at: Optional[str] = None
+    updated_at: Optional[str] = None
+
 class SubmissionOut(BaseModel):
     id: int
     user_id: int
@@ -382,6 +403,154 @@ def top_users(db: Session = Depends(get_db)):
 
 
 
+# ─── Blogs & Announcements ─────────────────────────────────────────────────────
+@app.get("/api/blogs", tags=["blogs"])
+def list_blogs(
+    contest_id: Optional[int] = Query(None),
+    db: Session = Depends(get_db)
+):
+    q = db.query(Blog).filter(Blog.is_published == True)
+    if contest_id is not None:
+        q = q.filter(Blog.contest_id == contest_id)
+    blogs = q.order_by(Blog.is_sticky.desc(), Blog.created_at.desc()).all()
+    out = []
+    for b in blogs:
+        out.append({
+            "id": b.id,
+            "title": b.title,
+            "body": b.body,
+            "author": b.author.username if b.author else "admin",
+            "author_rank": "admin" if (b.author and b.author.is_admin) else "user",
+            "contest_id": b.contest_id,
+            "contest_name": b.contest.name if b.contest else None,
+            "is_sticky": bool(b.is_sticky),
+            "is_published": bool(b.is_published),
+            "created_at": b.created_at.isoformat() if b.created_at else None,
+            "updated_at": b.updated_at.isoformat() if b.updated_at else None,
+        })
+    return out
+
+
+@app.get("/api/blogs/{blog_id}", tags=["blogs"])
+def get_blog(blog_id: int, db: Session = Depends(get_db)):
+    b = db.query(Blog).filter(Blog.id == blog_id).first()
+    if not b or not b.is_published:
+        raise HTTPException(404, "Không tìm thấy bài viết.")
+    return {
+        "id": b.id,
+        "title": b.title,
+        "body": b.body,
+        "author": b.author.username if b.author else "admin",
+        "author_rank": "admin" if (b.author and b.author.is_admin) else "user",
+        "contest_id": b.contest_id,
+        "contest_name": b.contest.name if b.contest else None,
+        "is_sticky": bool(b.is_sticky),
+        "is_published": bool(b.is_published),
+        "created_at": b.created_at.isoformat() if b.created_at else None,
+        "updated_at": b.updated_at.isoformat() if b.updated_at else None,
+    }
+
+
+@app.post("/api/admin/blogs", tags=["admin_blogs"])
+def admin_create_blog(
+    data: BlogIn,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    if not data.title.strip() or not data.body.strip():
+        raise HTTPException(400, "Tiêu đề và nội dung bài viết không được để trống.")
+
+    if data.contest_id:
+        contest = db.query(Contest).filter(Contest.id == data.contest_id).first()
+        if not contest:
+            raise HTTPException(404, "Kỳ thi được chọn không tồn tại.")
+
+    blog = Blog(
+        title=data.title.strip(),
+        body=data.body.strip(),
+        author_id=admin.id,
+        contest_id=data.contest_id,
+        is_sticky=bool(data.is_sticky),
+        is_published=bool(data.is_published)
+    )
+    db.add(blog)
+    db.commit()
+    db.refresh(blog)
+    return {
+        "id": blog.id,
+        "title": blog.title,
+        "body": blog.body,
+        "author": admin.username,
+        "author_rank": "admin",
+        "contest_id": blog.contest_id,
+        "contest_name": blog.contest.name if blog.contest else None,
+        "is_sticky": blog.is_sticky,
+        "is_published": blog.is_published,
+        "created_at": blog.created_at.isoformat() if blog.created_at else None,
+        "message": "Đăng bài viết thành công."
+    }
+
+
+@app.put("/api/admin/blogs/{blog_id}", tags=["admin_blogs"])
+def admin_update_blog(
+    blog_id: int,
+    data: BlogIn,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    blog = db.query(Blog).filter(Blog.id == blog_id).first()
+    if not blog:
+        raise HTTPException(404, "Không tìm thấy bài viết.")
+
+    if not data.title.strip() or not data.body.strip():
+        raise HTTPException(400, "Tiêu đề và nội dung bài viết không được để trống.")
+
+    if data.contest_id:
+        contest = db.query(Contest).filter(Contest.id == data.contest_id).first()
+        if not contest:
+            raise HTTPException(404, "Kỳ thi được chọn không tồn tại.")
+        blog.contest_id = data.contest_id
+    else:
+        blog.contest_id = None
+
+    blog.title = data.title.strip()
+    blog.body = data.body.strip()
+    blog.is_sticky = bool(data.is_sticky)
+    if data.is_published is not None:
+        blog.is_published = bool(data.is_published)
+    blog.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(blog)
+    return {
+        "id": blog.id,
+        "title": blog.title,
+        "body": blog.body,
+        "author": blog.author.username if blog.author else "admin",
+        "author_rank": "admin" if (blog.author and blog.author.is_admin) else "user",
+        "contest_id": blog.contest_id,
+        "contest_name": blog.contest.name if blog.contest else None,
+        "is_sticky": blog.is_sticky,
+        "is_published": blog.is_published,
+        "updated_at": blog.updated_at.isoformat() if blog.updated_at else None,
+        "message": "Cập nhật bài viết thành công."
+    }
+
+
+@app.delete("/api/admin/blogs/{blog_id}", tags=["admin_blogs"])
+def admin_delete_blog(
+    blog_id: int,
+    admin: User = Depends(admin_required),
+    db: Session = Depends(get_db)
+):
+    blog = db.query(Blog).filter(Blog.id == blog_id).first()
+    if not blog:
+        raise HTTPException(404, "Không tìm thấy bài viết.")
+    db.delete(blog)
+    db.commit()
+    return {"message": "Đã xóa bài viết thành công."}
+
+
+
 # ─── Problems ─────────────────────────────────────────────────────────────────
 @app.get("/api/problems", tags=["problems"])
 def list_problems(
@@ -389,6 +558,7 @@ def list_problems(
     type: str = "",
     page: int = 1,
     page_size: int = 50,
+    order: str = "-id",
     db: Session = Depends(get_db)
 ):
     q = db.query(Problem).filter(Problem.is_active == True, Problem.is_public == True)
@@ -396,6 +566,20 @@ def list_problems(
         q = q.filter(Problem.name.contains(search) | Problem.code.contains(search))
     if type and type != "all":
         q = q.filter(Problem.problem_type == type)
+
+    if order == "code":
+        q = q.order_by(Problem.code.asc())
+    elif order == "-code":
+        q = q.order_by(Problem.code.desc())
+    elif order == "name":
+        q = q.order_by(Problem.name.asc())
+    elif order == "-name":
+        q = q.order_by(Problem.name.desc())
+    elif order == "id":
+        q = q.order_by(Problem.id.asc())
+    else:
+        q = q.order_by(Problem.id.desc())
+
     total = q.count()
     problems = q.offset((page-1)*page_size).limit(page_size).all()
     
@@ -565,6 +749,24 @@ async def submit(
     today_count = _count_today_submissions(db, user.id, problem.id)
     if today_count >= problem.max_submissions_per_day:
         raise HTTPException(429, f"Bạn đã đạt giới hạn {problem.max_submissions_per_day} lần nộp hôm nay cho bài này.")
+
+    # Check cooldown between submissions (chống spam click / tool tự động)
+    if SUBMISSION_COOLDOWN_SECONDS > 0 and not user.is_admin:
+        last_sub = db.query(Submission).filter(
+            Submission.user_id == user.id
+        ).order_by(Submission.id.desc()).first()
+        if last_sub and last_sub.created_at:
+            now = datetime.now(timezone.utc).replace(tzinfo=None)
+            created = last_sub.created_at
+            if created.tzinfo is not None:
+                created = created.replace(tzinfo=None)
+            elapsed = (now - created).total_seconds()
+            if elapsed < SUBMISSION_COOLDOWN_SECONDS:
+                wait_sec = max(1, int(SUBMISSION_COOLDOWN_SECONDS - elapsed))
+                raise HTTPException(
+                    status_code=429,
+                    detail=f"Thao tác quá nhanh! Vui lòng chờ {wait_sec}s nữa trước khi nộp bài tiếp."
+                )
 
     # Get submission content
     if file:

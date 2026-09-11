@@ -18,8 +18,7 @@ function WelcomeBox() {
           </p>
           <p>
             Tài khoản tham gia do Ban tổ chức cấp phát. Hãy{' '}
-            <Link to="/login">đăng nhập</Link> để bắt đầu thử sức với bài{' '}
-            <Link to="/problem/AI-001">Dự đoán sống sót Titanic (Logistic Regression)</Link>.
+            <Link to="/login">đăng nhập</Link> để bắt đầu thử sức với các bài tập học máy thú vị!
           </p>
         </div>
       </div>
@@ -27,74 +26,97 @@ function WelcomeBox() {
   );
 }
 
-// ===== Official Announcements =====
-const OFFICIAL_POSTS = [
-  {
-    id: 1,
-    title: 'Khởi động Hệ thống Chấm thi Học máy Tự động AI Judge',
-    author: 'admin',
-    authorRank: 'admin',
-    date: '2026-09-08T08:00:00.000Z',
-    score: 42,
-    isSticky: true,
-    body: `AI Judge là nền tảng chấm thi học máy tự động trực tuyến theo tiêu chuẩn Kaggle.
-Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, Random Forest, Decision Tree, Neural Networks...) trên máy tính cá nhân hoặc Google Colab, sau đó nộp file predictions.csv để hệ thống chấm điểm tức thì.
-Điểm số Public Leaderboard (30% test set) được cập nhật ngay lập tức sau mỗi lần nộp. Điểm Private Leaderboard (70% test set) sẽ được công bố sau khi kỳ thi kết thúc.`
-  },
-  {
-    id: 2,
-    title: 'Quy định định dạng file nộp bài (predictions.csv)',
-    author: 'admin',
-    authorRank: 'admin',
-    date: '2026-09-09T09:30:00.000Z',
-    score: 28,
-    isSticky: false,
-    body: `Để kết quả nộp bài được ghi nhận chính xác và tránh lỗi hệ thống, thí sinh cần lưu ý:
-1. File nộp phải ở định dạng CSV (UTF-8) hoặc dán trực tiếp nội dung CSV vào khung nộp bài.
-2. Khớp đúng tên cột kết quả (ví dụ: Survived cho Titanic, Species cho Iris, Outcome cho Tiểu đường...).
-3. Số dòng dự đoán phải khớp chính xác số dòng của file test (không tính dòng tiêu đề).
-4. Mỗi thí sinh có giới hạn số lần nộp mỗi ngày để rèn luyện tư duy tránh Overfitting trên Public test.`
-  }
-];
-
-// ===== Blog Post =====
+// ===== Blog Post (No Vote Buttons) =====
 function BlogPost({ post }) {
   const [expanded, setExpanded] = useState(false);
-  const lines = post.body.split('\n').filter(Boolean);
+  const bodyText = post.body || '';
+  const lines = bodyText.split('\n').filter(Boolean);
+  const isLong = lines.length > 2 || bodyText.length > 220;
   const preview = lines.slice(0, 2).join(' ');
 
   return (
-    <section className="post">
-      <div className="post-header">
-        <div className="vote">
-          <button className="vote-btn" title="Upvote">▲</button>
-          <div className="vote-score">{post.score}</div>
-          <button className="vote-btn" title="Downvote">▼</button>
-        </div>
+    <section className="post" style={{ marginBottom: 16 }}>
+      <div className="post-header" style={{ alignItems: 'flex-start', paddingBottom: 6 }}>
         <div style={{ flex: 1 }}>
-          <div className="post-title">
-            {post.isSticky && <span className="sticky-post-star" title="Sticky">★</span>}
-            <a href="#">{post.title}</a>
+          <div className="post-title" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 6, marginBottom: 4 }}>
+            {post.is_sticky && (
+              <span className="sticky-post-star" title="Bài viết được ghim" style={{ color: '#ffaa00', fontSize: '1rem', fontWeight: 'bold' }}>
+                ★
+              </span>
+            )}
+            <span style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {post.title}
+            </span>
+
+            {post.contest_id && (
+              <Link
+                to={`/contests/${post.contest_id}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  fontSize: '0.74rem',
+                  padding: '2px 8px',
+                  background: 'rgba(91, 155, 213, 0.12)',
+                  color: '#5b9bd5',
+                  border: '1px solid rgba(91, 155, 213, 0.3)',
+                  borderRadius: 3,
+                  fontWeight: 600,
+                  textDecoration: 'none'
+                }}
+              >
+                🏆 Kỳ thi: {post.contest_name || `#${post.contest_id}`}
+              </Link>
+            )}
           </div>
-          <div className="post-meta">
-            <span className={`rate-${post.authorRank}`}><a href="#">{post.author}</a></span>
-            <span>posted {formatDate(post.date)}</span>
+
+          <div className="post-meta" style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+            <span className="rate-admin" style={{ fontWeight: 600 }}>
+              {post.author_username || post.author?.username || 'admin'}
+            </span>
+            <span style={{ margin: '0 6px' }}>·</span>
+            <span>Đăng lúc {formatDate(post.created_at)}</span>
           </div>
         </div>
       </div>
-      <div className="post-body">
-        {expanded ? (
-          post.body.split('\n').map((line, i) => line ? <p key={i}>{line}</p> : null)
+
+      <div className="post-body" style={{ marginTop: 4, lineHeight: 1.6, fontSize: '0.88rem' }}>
+        {expanded || !isLong ? (
+          <div>
+            {bodyText.split('\n').map((line, i) =>
+              line ? <p key={i} style={{ margin: '0 0 8px 0' }}>{line}</p> : <br key={i} />
+            )}
+            {isLong && (
+              <a
+                href="#"
+                onClick={(e) => { e.preventDefault(); setExpanded(false); }}
+                style={{ color: '#5b9bd5', fontSize: '0.8rem', fontWeight: 600 }}
+              >
+                ▲ Thu gọn
+              </a>
+            )}
+          </div>
         ) : (
-          <p>{preview}... <a href="#" onClick={e => { e.preventDefault(); setExpanded(true); }} style={{ color: '#5b9bd5', fontSize: '0.8rem' }}>read more</a></p>
+          <p style={{ margin: 0 }}>
+            {preview}...{' '}
+            <a
+              href="#"
+              onClick={(e) => { e.preventDefault(); setExpanded(true); }}
+              style={{ color: '#5b9bd5', fontSize: '0.8rem', fontWeight: 600 }}
+            >
+              Đọc tiếp »
+            </a>
+          </p>
         )}
       </div>
-      <div className="post-footer">
-        <span className={`rate-${post.authorRank}`}><a href="#">{post.author}</a></span>
+
+      <div className="post-footer" style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid var(--border-secondary)', fontSize: '0.76rem', color: 'var(--text-muted)' }}>
         <span>
-          {formatDate(post.date)}
-          {' · '}
-          <span style={{ color: 'var(--text-muted)' }}>Thông báo chính thức</span>
+          Người đăng: <strong style={{ color: 'var(--text-secondary)' }}>{post.author_username || post.author?.username || 'Ban Quản Trị'}</strong>
+        </span>
+        <span style={{ margin: '0 6px' }}>·</span>
+        <span>
+          {post.contest_name ? `Thông báo kỳ thi: ${post.contest_name}` : 'Thông báo toàn hệ thống'}
         </span>
       </div>
     </section>
@@ -129,15 +151,19 @@ function SidebarSection({ title, children }) {
 
 // ===== Main Home Page =====
 export default function HomePage() {
-  const [stats, setStats] = useState({ problems: 0, users: 0, submissions: 0, contests: 0 });
+  const [blogs, setBlogs] = useState([]);
+  const [loadingBlogs, setLoadingBlogs] = useState(true);
   const [activeTab, setActiveTab] = useState('newsfeed');
-  const [sideTab, setSideTab] = useState('topusers');
   const [topUsers, setTopUsers] = useState([]);
   const [newProblems, setNewProblems] = useState([]);
   const [recentSubmissions, setRecentSubmissions] = useState([]);
 
   useEffect(() => {
-    API.getStats().then(setStats).catch(() => {});
+    API.getBlogs()
+      .then(data => setBlogs(data || []))
+      .catch(() => setBlogs([]))
+      .finally(() => setLoadingBlogs(false));
+
     API.getTopUsers().then(setTopUsers).catch(() => {});
     API.getProblems({ page: 1, page_size: 6 }).then(d => setNewProblems(d.items || [])).catch(() => {});
     API.getSubmissions({ page: 1, page_size: 5 }).then(d => setRecentSubmissions(d.items || [])).catch(() => {});
@@ -148,76 +174,47 @@ export default function HomePage() {
       <WelcomeBox />
 
       <div className="content-row">
-        {/* Main content */}
+        {/* Main content (Blogs / Announcements) */}
         <div className="content-left">
           <Tabs
             tabs={[
-              { id: 'newsfeed', label: 'Newsfeed' },
-              { id: 'blogs', label: 'Thông báo BTC' },
+              { id: 'newsfeed', label: 'Bảng tin & Thông báo' },
             ]}
             active={activeTab}
             onChange={setActiveTab}
           />
 
           <div className="sidebox">
-            <div className="sidebox-content" style={{ border: 'unset', padding: '4px 10px' }}>
-              {OFFICIAL_POSTS.map(post => (
-                <BlogPost key={post.id} post={post} />
-              ))}
+            <div className="sidebox-content" style={{ border: 'unset', padding: '12px 14px' }}>
+              {loadingBlogs ? (
+                <div style={{ padding: '30px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                  Đang tải thông báo từ Ban tổ chức...
+                </div>
+              ) : blogs.length === 0 ? (
+                <div style={{ padding: '30px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem' }}>
+                  Chưa có thông báo hoặc bài viết nào từ Ban tổ chức.
+                </div>
+              ) : (
+                blogs.map(post => (
+                  <BlogPost key={post.id} post={post} />
+                ))
+              )}
             </div>
           </div>
         </div>
 
         {/* Sidebar */}
         <div className="content-right">
-          {/* Stats */}
-          <SidebarSection title="Thống kê">
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              {[
-                { label: 'Bài tập', value: stats.problems },
-                { label: 'Người dùng', value: stats.users },
-                { label: 'Bài nộp', value: stats.submissions },
-                { label: 'Kỳ thi', value: stats.contests },
-              ].map(s => (
-                <div key={s.label} style={{ textAlign: 'center', background: 'var(--bg-table-header)', borderRadius: 4, padding: '8px 4px' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: 700, color: '#5b9bd5', fontFamily: 'monospace' }}>{s.value}</div>
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2 }}>{s.label}</div>
-                </div>
-              ))}
-            </div>
-          </SidebarSection>
-
-          {/* Top users / Top contributors with tabs */}
+          {/* Top users sidebox (Không có tab Contribute, không có Stats) */}
           <div className="sidebox">
-            <div style={{ background: 'var(--bg-table-header)', padding: '4px 10px 0', borderBottom: '1px solid var(--border-primary)' }}>
-              <div style={{ display: 'flex', gap: 0 }}>
-                {[{ id: 'topusers', label: 'Top users' }, { id: 'topcontrib', label: 'Top contributors' }].map(t => (
-                  <button
-                    key={t.id}
-                    onClick={() => setSideTab(t.id)}
-                    style={{
-                      background: sideTab === t.id ? 'var(--bg-primary)' : 'transparent',
-                      border: '1px solid ' + (sideTab === t.id ? 'var(--border-primary)' : 'transparent'),
-                      borderBottom: sideTab === t.id ? '1px solid var(--bg-primary)' : 'none',
-                      color: sideTab === t.id ? 'var(--text-primary)' : 'var(--text-muted)',
-                      padding: '4px 10px',
-                      fontSize: '0.78rem',
-                      cursor: 'pointer',
-                      borderRadius: '3px 3px 0 0',
-                      marginBottom: -1,
-                      whiteSpace: 'nowrap',
-                    }}
-                  >{t.label}</button>
-                ))}
-              </div>
-            </div>
+            <h3>Bảng xếp hạng Top Users</h3>
             <div style={{ padding: 0 }}>
               <table className="table users-table" style={{ marginBottom: 0 }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 32, padding: '4px 8px' }}>#</th>
-                    <th>Username</th>
-                    <th style={{ textAlign: 'right' }}>{sideTab === 'topusers' ? 'Rating' : 'Contrib.'}</th>
+                    <th style={{ width: 36, padding: '6px 8px' }}>#</th>
+                    <th>Thí sinh</th>
+                    <th style={{ textAlign: 'right', paddingRight: 10 }}>Rating</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -228,31 +225,31 @@ export default function HomePage() {
                       </td>
                     </tr>
                   ) : (
-                    topUsers.map(u => (
+                    topUsers.slice(0, 10).map(u => (
                       <tr key={u.rank}>
-                        <td style={{ padding: '4px 8px' }}>{u.rank}</td>
+                        <td style={{ padding: '5px 8px', fontFamily: 'monospace' }}>{u.rank}</td>
                         <td>
                           <span className={u.is_admin ? 'admin' : 'rate-specialist'}>
-                            <a href="#">{u.username}</a>
+                            <Link to="/users" style={{ fontWeight: 600 }}>{u.username}</Link>
                           </span>
                         </td>
-                        <td className="user-points">
-                          {sideTab === 'topusers' ? u.rating : u.submissions}
+                        <td className="user-points" style={{ paddingRight: 10 }}>
+                          {u.rating}
                         </td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
-              <div style={{ fontSize: '0.78rem', padding: '6px 10px', borderTop: '1px solid var(--border-secondary)', display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ fontSize: '0.78rem', padding: '8px 10px', borderTop: '1px solid var(--border-secondary)', display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Cập nhật tự động</span>
-                <Link to="/submissions">Xem bài nộp &gt;&gt;&gt;</Link>
+                <Link to="/users">Xem toàn bộ bảng xếp hạng &gt;&gt;</Link>
               </div>
             </div>
           </div>
 
           {/* Recent submissions activity */}
-          <SidebarSection title="Hoạt động gần đây">
+          <SidebarSection title="Hoạt động nộp bài gần đây">
             {recentSubmissions.length === 0 ? (
               <div style={{ color: 'var(--text-muted)', fontSize: '0.8rem', padding: '8px 0', textAlign: 'center' }}>
                 Chưa có bài nộp nào
@@ -301,4 +298,3 @@ export default function HomePage() {
     </div>
   );
 }
-

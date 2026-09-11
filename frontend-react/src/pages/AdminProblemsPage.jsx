@@ -435,6 +435,20 @@ export default function AdminProblemsPage() {
         >
           Quản trị Kỳ thi
         </Link>
+        <Link
+          to="/admin/blogs"
+          style={{
+            padding: '8px 18px',
+            fontSize: '0.92rem',
+            fontWeight: 600,
+            textDecoration: 'none',
+            color: 'var(--text-secondary)',
+            borderBottom: '2px solid transparent',
+            marginBottom: -2
+          }}
+        >
+          Bài viết & Thông báo
+        </Link>
       </div>
 
       {/* Top Banner */}

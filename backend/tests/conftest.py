@@ -3,6 +3,9 @@ Pytest Fixtures & Shared Test Configuration
 Tao 1 database sqlite test chung cho tat ca cac test suite cua backend,
 tranh viec ghi de dependency_overrides giua cac module khi chay pytest dong thoi.
 """
+import os
+os.environ["SUBMISSION_COOLDOWN_SECONDS"] = "0"
+
 import pytest
 from pathlib import Path
 from fastapi.testclient import TestClient

@@ -47,9 +47,9 @@ export default function AboutPage() {
       <div style={{ marginBottom: 36 }}>
         <h1 style={{ fontSize: "1.5rem", fontWeight: 700, marginBottom: 10 }}>Về AI Judge</h1>
         <p style={{ color: "var(--text-secondary)", lineHeight: 1.75 }}>
-          <strong>AI Judge</strong> là hệ thống chấm bài Machine Learning tự động trực tuyến dành cho
+          <strong>HAU AI Judge</strong> là hệ thống chấm bài Machine Learning tự động trực tuyến dành cho
           các kỳ thi lập trình AI. Thí sinh tự huấn luyện mô hình trên máy cá nhân và nộp file
-          dự đoán để được chấm điểm tức thì — không cần GPU, không cần server riêng.
+          dự đoán để được chấm điểm.
         </p>
       </div>
 

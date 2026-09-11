@@ -71,8 +71,14 @@ export default function Navbar() {
           {user?.is_admin && (
             <li className={`nav-item ${isActive('/admin') ? 'active' : ''}`}>
               <Link to="/admin/problems" style={{ color: '#00cc66', fontWeight: 700 }}>
-                Quản trị
+                Quản trị <span style={{ marginLeft: 3, fontSize: '0.65em', opacity: 0.7 }}>▾</span>
               </Link>
+              <div className="nav-dropdown">
+                <Link to="/admin/problems">Quản trị Bài tập & Dataset</Link>
+                <Link to="/admin/users">Quản lý Người dùng</Link>
+                <Link to="/admin/contests">Quản lý Kỳ thi</Link>
+                <Link to="/admin/blogs">Bài viết & Thông báo</Link>
+              </div>
             </li>
           )}
         </ul>

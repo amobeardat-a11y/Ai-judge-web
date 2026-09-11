@@ -20,12 +20,14 @@ function AccRateBar({ pct }) {
       <div style={{ width: 55, height: 6, background: '#333', borderRadius: 3, overflow: 'hidden' }}>
         <div style={{ width: `${pct}%`, height: '100%', background: color, borderRadius: 3 }} />
       </div>
-      <span style={{ fontSize: '0.8rem', fontFamily: 'monospace', color: color, fontWeight: 700, width: 38 }}>
+      <span style={{ fontSize: '0.9rem', fontFamily: 'monospace', color: color, fontWeight: 700, width: 44 }}>
         {pct}%
       </span>
     </div>
   );
 }
+
+const PAGE_SIZE = 10;
 
 export default function ProblemsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -35,14 +37,14 @@ export default function ProblemsPage() {
 
   const search = searchParams.get('search') || '';
   const type = searchParams.get('type') || '';
-  const page = parseInt(searchParams.get('page') || '1');
+  const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
   const order = searchParams.get('order') || '-id';
 
   const [searchInput, setSearchInput] = useState(search);
 
   useEffect(() => {
     setLoading(true);
-    API.getProblems({ search, type, page, order })
+    API.getProblems({ search, type, page, page_size: PAGE_SIZE, order })
       .then(data => {
         setProblems(data.items || []);
         setTotal(data.total || 0);
@@ -57,8 +59,14 @@ export default function ProblemsPage() {
 
   const updateParam = (key, val) => {
     const params = Object.fromEntries(searchParams);
-    if (val) params[key] = val; else delete params[key];
-    params.page = '1';
+    if (val !== undefined && val !== null && val !== '') {
+      params[key] = String(val);
+    } else {
+      delete params[key];
+    }
+    if (key !== 'page') {
+      params.page = '1';
+    }
     setSearchParams(params);
   };
 
@@ -75,6 +83,7 @@ export default function ProblemsPage() {
   };
 
   // Calculate dynamic stats
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const totalSubmissions = problems.reduce((sum, p) => sum + (p.submission_count || 0), 0);
   const typeCounts = {
     classification: problems.filter(p => p.problem_type === 'classification').length,
@@ -98,7 +107,7 @@ export default function ProblemsPage() {
                 onChange={e => setSearchInput(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && updateParam('search', searchInput)}
                 placeholder="Tên bài hoặc mã ID..."
-                style={{ width: 200 }}
+                style={{ minWidth: 220, width: 'clamp(220px, 20vw, 360px)' }}
               />
             </div>
             <div className="filter-group">
@@ -125,7 +134,7 @@ export default function ProblemsPage() {
 
           <div className="sidebox">
             <div style={{ overflowX: 'auto' }}>
-              <table id="problem-table" className="table striped" style={{ fontSize: '0.875rem' }}>
+              <table id="problem-table" className="table striped" style={{ fontSize: '0.98rem' }}>
                 <thead>
                   <tr>
                     <th className="problem-code" style={{ width: 100 }}>
@@ -162,12 +171,12 @@ export default function ProblemsPage() {
                           <Link to={`/problem/${p.code}`}>{p.name}</Link>
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <span style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                             {TYPE_LABELS[p.problem_type] || p.problem_type}
                           </span>
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <span style={{ fontFamily: 'monospace', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                          <span style={{ fontFamily: 'monospace', fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
                             {METRIC_LABELS[p.metric] || p.metric?.toUpperCase()}
                           </span>
                         </td>
@@ -176,18 +185,18 @@ export default function ProblemsPage() {
                             isPctMetric ? (
                               <AccRateBar pct={Math.min(100, Math.max(0, Math.round(p.avg_score * 100)))} />
                             ) : (
-                              <div style={{ textAlign: 'center', fontFamily: 'monospace', fontSize: '0.85rem', color: '#5b9bd5' }}>
+                              <div style={{ textAlign: 'center', fontFamily: 'monospace', fontSize: '0.92rem', color: '#5b9bd5' }}>
                                 {p.avg_score.toFixed(3)}
                               </div>
                             )
                           ) : (
-                            <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.8rem' }}>
+                            <div style={{ textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.92rem' }}>
                               --
                             </div>
                           )}
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <Link to={`/problem/${p.code}/rank`} style={{ fontFamily: 'monospace', fontSize: '0.85rem' }}>
+                          <Link to={`/problem/${p.code}/rank`} style={{ fontFamily: 'monospace', fontSize: '0.92rem' }}>
                             {subCount}
                           </Link>
                         </td>
@@ -199,16 +208,38 @@ export default function ProblemsPage() {
             </div>
 
             {/* Pagination */}
-            <div style={{ borderTop: '1px solid var(--border-primary)', padding: '6px 10px' }}>
-              <ul className="pagination">
-                <li className={page === 1 ? 'disabled-page' : ''}><a href="#" onClick={e => { e.preventDefault(); if (page > 1) updateParam('page', page - 1); }}>«</a></li>
-                {[1, 2, 3].map(p => (
-                  <li key={p} className={page === p ? 'active-page' : ''}>
-                    <a href="#" onClick={e => { e.preventDefault(); updateParam('page', p); }}>{p}</a>
+            <div style={{
+              borderTop: '1px solid var(--border-primary)',
+              padding: '8px 12px',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}>
+              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                {total > 0 ? (
+                  <>Hiển thị <b>{(page - 1) * PAGE_SIZE + 1}</b> - <b>{Math.min(page * PAGE_SIZE, total)}</b> / <b>{total}</b> bài tập</>
+                ) : (
+                  '0 bài tập'
+                )}
+              </span>
+
+              {totalPages > 1 && (
+                <ul className="pagination" style={{ margin: 0 }}>
+                  <li className={page <= 1 ? 'disabled-page' : ''}>
+                    <a href="#" onClick={e => { e.preventDefault(); if (page > 1) updateParam('page', page - 1); }}>«</a>
                   </li>
-                ))}
-                <li><a href="#">»</a></li>
-              </ul>
+                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+                    <li key={p} className={page === p ? 'active-page' : ''}>
+                      <a href="#" onClick={e => { e.preventDefault(); updateParam('page', p); }}>{p}</a>
+                    </li>
+                  ))}
+                  <li className={page >= totalPages ? 'disabled-page' : ''}>
+                    <a href="#" onClick={e => { e.preventDefault(); if (page < totalPages) updateParam('page', page + 1); }}>»</a>
+                  </li>
+                </ul>
+              )}
             </div>
           </div>
         </div>
@@ -239,11 +270,11 @@ export default function ProblemsPage() {
                   { type: 'nlp', label: 'NLP', count: typeCounts.nlp },
                   { type: 'cv', label: 'CV', count: typeCounts.cv },
                 ].filter(c => c.type === '' || c.count > 0).map(c => (
-                  <li key={c.type} style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <a href="#" onClick={e => { e.preventDefault(); updateParam('type', c.type); }}>
+                  <li key={c.type} style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0' }}>
+                    <a href="#" onClick={e => { e.preventDefault(); updateParam('type', c.type); }} style={{ fontSize: '0.92rem' }}>
                       {c.label}
                     </a>
-                    <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '0.8rem' }}>{c.count}</span>
+                    <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '0.88rem' }}>{c.count}</span>
                   </li>
                 ))}
               </ul>
@@ -252,7 +283,7 @@ export default function ProblemsPage() {
 
           <div className="sidebox">
             <h3>Thống kê</h3>
-            <div className="sidebox-content" style={{ fontSize: '0.85rem' }}>
+            <div className="sidebox-content" style={{ fontSize: '0.92rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', padding: '3px 0', borderBottom: '1px solid var(--border-secondary)' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Tổng bài tập</span>
                 <span style={{ fontFamily: 'monospace' }}>{total}</span>

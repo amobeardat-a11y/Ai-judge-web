@@ -17,10 +17,7 @@ export default function Navbar() {
     { path: '/', label: 'Home', exact: true },
     { path: '/problems', label: 'Problems' },
     { path: '/submissions', label: 'Submissions' },
-    {
-      label: 'Users', path: '/users',
-      children: [{ path: '/users', label: 'Users' }, { path: '/organizations', label: 'Organizations' }]
-    },
+    { path: '/users', label: 'Users' },
     { path: '/contests', label: 'Contests' },
     {
       label: 'About', path: '/about',

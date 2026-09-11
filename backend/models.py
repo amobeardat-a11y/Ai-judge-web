@@ -5,7 +5,7 @@ Database models (SQLAlchemy)
 from datetime import datetime
 from sqlalchemy import (
     Column, Integer, String, Float, Boolean,
-    DateTime, ForeignKey, Text, Enum as SAEnum
+    DateTime, ForeignKey, Text, Enum as SAEnum, Index
 )
 from sqlalchemy.orm import relationship, declarative_base
 
@@ -57,6 +57,10 @@ class Problem(Base):
 
 class Submission(Base):
     __tablename__ = "submissions"
+    __table_args__ = (
+        Index("idx_submission_prob_user_score", "problem_id", "user_id", "public_score"),
+        Index("idx_submission_user", "user_id"),
+    )
 
     id          = Column(Integer, primary_key=True, index=True)
     user_id     = Column(Integer, ForeignKey("users.id"), nullable=False)

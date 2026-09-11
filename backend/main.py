@@ -3,13 +3,16 @@ AI Judge — FastAPI Main Application
 Platform chấm bài AI/ML Kaggle-style với giao diện VNOJ. Chạy trực tiếp Native (Không cần Docker).
 """
 import os
+import asyncio
 import shutil
 import io
 import zipfile
 import pandas as pd
 import bcrypt
 import jwt
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from pathlib import Path
 from typing import Optional, List
 from contextlib import asynccontextmanager
@@ -123,6 +126,9 @@ async def lifespan(app: FastAPI):
                 if "is_external_dataset" not in prob_cols:
                     conn.execute(text("ALTER TABLE problems ADD COLUMN is_external_dataset BOOLEAN DEFAULT 0"))
                     conn.commit()
+                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_prob_user_score ON submissions (problem_id, user_id, public_score)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_user ON submissions (user_id)"))
+                conn.commit()
             else:
                 conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS expires_at TIMESTAMP"))
                 conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS custom_metric_code TEXT DEFAULT ''"))
@@ -131,6 +137,8 @@ async def lifespan(app: FastAPI):
                 conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS train_url VARCHAR(512) DEFAULT ''"))
                 conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS test_url VARCHAR(512) DEFAULT ''"))
                 conn.execute(text("ALTER TABLE problems ADD COLUMN IF NOT EXISTS is_external_dataset BOOLEAN DEFAULT FALSE"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_prob_user_score ON submissions (problem_id, user_id, public_score)"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_user ON submissions (user_id)"))
                 conn.commit()
     except Exception as e:
         print("[!] Note on DB migration:", e)
@@ -591,16 +599,22 @@ async def submit(
     sub_path.write_text(content, encoding="utf-8")
     submission.file_path = str(sub_path)
 
-    # Score it
-    result = score_submission(
-        submission_text=content,
-        answer_text=answer_text,
-        metric=problem.metric,
-        public_ratio=problem.public_ratio,
-        submission_id=submission.id,
-        user_id=user.id,
-        problem_id=problem.id,
-        is_contest=bool(contest),
+    # Score it — chạy trong thread pool để không block event loop
+    # Cho phép nhiều bài nộp đồng thời mà không timeout
+    loop = asyncio.get_event_loop()
+    result = await loop.run_in_executor(
+        None,  # dùng ThreadPoolExecutor mặc định của Python
+        partial(
+            score_submission,
+            submission_text=content,
+            answer_text=answer_text,
+            metric=problem.metric,
+            public_ratio=problem.public_ratio,
+            submission_id=submission.id,
+            user_id=user.id,
+            problem_id=problem.id,
+            is_contest=bool(contest),
+        )
     )
 
     if result["status"] == "error":
@@ -818,15 +832,17 @@ def leaderboard(
     rows = (
         db.query(
             Submission.user_id,
+            User.username,
             best_score_expr.label("best_score"),
             func.count(Submission.id).label("sub_count"),
             func.max(Submission.created_at).label("last_time"),
         )
+        .join(User, Submission.user_id == User.id)
         .filter(
             Submission.problem_id == problem.id,
             metric_col.isnot(None),
         )
-        .group_by(Submission.user_id)
+        .group_by(Submission.user_id, User.username)
         .order_by(best_score_expr.asc() if problem.metric.lower() in ("rmse","mae") else best_score_expr.desc())
         .limit(100)
         .all()
@@ -834,10 +850,9 @@ def leaderboard(
 
     entries = []
     for rank, row in enumerate(rows, 1):
-        user = db.query(User).filter(User.id == row.user_id).first()
         entries.append({
             "rank": rank,
-            "username": user.username if user else "Anonymous",
+            "username": row.username if row.username else "Anonymous",
             "best_score": round(row.best_score, 6) if row.best_score is not None else None,
             "submission_count": row.sub_count,
             "last_submission": row.last_time.isoformat() if row.last_time else None,

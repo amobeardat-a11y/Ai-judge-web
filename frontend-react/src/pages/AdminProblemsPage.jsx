@@ -53,6 +53,7 @@ export default function AdminProblemsPage() {
   const [name, setName] = useState('');
   const [problemType, setProblemType] = useState('classification');
   const [metric, setMetric] = useState('accuracy');
+  const [customMetricCode, setCustomMetricCode] = useState('');
   const [publicRatio, setPublicRatio] = useState(0.3);
   const [maxSubs, setMaxSubs] = useState(10);
   const [description, setDescription] = useState('');
@@ -299,6 +300,7 @@ export default function AdminProblemsPage() {
       fd.append('description', description);
       fd.append('problem_type', problemType);
       fd.append('metric', metric);
+      if (metric === 'custom_python') fd.append('custom_metric_code', customMetricCode.trim());
       fd.append('public_ratio', publicRatio);
       fd.append('max_submissions_per_day', maxSubs);
       fd.append('is_public', isPublic);
@@ -860,6 +862,34 @@ export default function AdminProblemsPage() {
                       </select>
                     </div>
                   </div>
+
+                  {/* Custom Metric Code */}
+                  {metric === 'custom_python' && (
+                    <div>
+                      <label style={{ fontSize: '0.8rem', fontWeight: 600, display: 'block', marginBottom: 4 }}>
+                        Mã nguồn Python cho Custom Metric
+                      </label>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: 6 }}>
+                        Viết hàm <code>compute_score(y_true, y_pred)</code> trả về giá trị float.
+                      </div>
+                      <textarea
+                        rows={6}
+                        value={customMetricCode}
+                        onChange={e => setCustomMetricCode(e.target.value)}
+                        placeholder={'def compute_score(y_true, y_pred):\n    # Viết logic tính điểm tại đây\n    from sklearn.metrics import accuracy_score\n    return accuracy_score(y_true, y_pred)'}
+                        style={{
+                          width: '100%',
+                          padding: 10,
+                          background: 'var(--bg-input)',
+                          border: '1px solid var(--border-primary)',
+                          borderRadius: 3,
+                          color: 'var(--text-primary)',
+                          fontFamily: 'monospace',
+                          fontSize: '0.82rem',
+                        }}
+                      />
+                    </div>
+                  )}
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                     <div>

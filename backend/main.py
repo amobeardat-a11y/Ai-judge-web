@@ -23,12 +23,14 @@ from fastapi import (
     FastAPI, Depends, HTTPException, status,
     UploadFile, File, Form, Query, Request
 )
+from fastapi import Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, RedirectResponse
 from pydantic import BaseModel, EmailStr, ConfigDict
-from sqlalchemy import create_engine, func, and_, text
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy import create_engine, func, and_, text, case
+from sqlalchemy.orm import Session, sessionmaker, joinedload
 
 from models import Base, User, Problem, Submission, Contest, ContestProblem, Blog
 from scorer import score_submission, determine_verdict
@@ -97,6 +99,19 @@ def record_failed_login(client_ip: str):
 
 def reset_failed_logins(client_ip: str):
     _failed_login_attempts.pop(client_ip, None)
+
+# ─── In-memory TTL cache cho các endpoint đọc nhiều (stats, top-users) ────────
+_ttl_cache: Dict[str, tuple] = {}
+_CACHE_TTL_SECONDS = 30.0
+
+def _cache_get(key: str):
+    entry = _ttl_cache.get(key)
+    if entry and (time.time() - entry[0]) < _CACHE_TTL_SECONDS:
+        return entry[1]
+    return None
+
+def _cache_set(key: str, value):
+    _ttl_cache[key] = (time.time(), value)
 
 # ─── Security: Phát hiện secret key mặc định (nguy hiểm ở production) ─────────
 _IS_PRODUCTION = os.getenv("DATABASE_URL", "").startswith("postgresql")
@@ -347,6 +362,8 @@ class LeaderboardEntry(BaseModel):
 # ─── App Setup ────────────────────────────────────────────────────────────────
 app = FastAPI(title="AI Judge API", version="1.0.0", lifespan=lifespan)
 
+app.add_middleware(GZipMiddleware, minimum_size=500)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
@@ -419,46 +436,69 @@ def health():
 
 # ─── Stats ────────────────────────────────────────────────────────────────────
 @app.get("/api/stats", tags=["general"])
-def stats(db: Session = Depends(get_db)):
-    return {
+def stats(response: Response, db: Session = Depends(get_db)):
+    cached = _cache_get("stats")
+    if cached is not None:
+        response.headers["Cache-Control"] = "public, max-age=30"
+        return cached
+
+    result = {
         "problems":    db.query(Problem).filter(Problem.is_active == True).count(),
         "users":       db.query(User).filter(User.is_active == True).count(),
         "submissions": db.query(Submission).count(),
         "contests":    db.query(Contest).count(),
     }
+    _cache_set("stats", result)
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return result
 
 
 @app.get("/api/top-users", tags=["general"])
-def top_users(db: Session = Depends(get_db)):
-    # Calculate real ranking from actual submissions and users
-    users = db.query(User).filter(User.is_active == True).all()
-    user_stats = []
-    for u in users:
-        sub_count = db.query(Submission).filter(Submission.user_id == u.id).count()
-        # Compute best scores or accepted submissions
-        ac_count = db.query(Submission).filter(
-            Submission.user_id == u.id,
-            Submission.status.in_(["accepted", "high", "medium"])
-        ).count()
-        user_stats.append({
-            "username": u.username,
-            "is_admin": u.is_admin,
-            "submissions": sub_count,
-            "solved": ac_count,
-            "rating": 1500 + ac_count * 50 + sub_count * 10,
-        })
-    user_stats.sort(key=lambda x: (x["solved"], x["submissions"]), reverse=True)
-    return [
-        {
+def top_users(response: Response, db: Session = Depends(get_db)):
+    cached = _cache_get("top_users")
+    if cached is not None:
+        response.headers["Cache-Control"] = "public, max-age=30"
+        return cached
+
+    # 1 aggregate query thay vì 1 + 2U query (JOIN + GROUP BY + CASE WHEN)
+    ac_case = func.sum(
+        case(
+            (Submission.status.in_(["accepted", "high", "medium"]), 1),
+            else_=0,
+        )
+    ).label("solved")
+
+    rows = (
+        db.query(
+            User.username,
+            User.is_admin,
+            func.count(Submission.id).label("submissions"),
+            ac_case,
+        )
+        .outerjoin(Submission, Submission.user_id == User.id)
+        .filter(User.is_active == True)
+        .group_by(User.id, User.username, User.is_admin)
+        .order_by(ac_case.desc(), func.count(Submission.id).desc())
+        .limit(10)
+        .all()
+    )
+
+    result = []
+    for idx, row in enumerate(rows, 1):
+        sub_count = int(row.submissions or 0)
+        solved = int(row.solved or 0)
+        result.append({
             "rank": idx,
-            "username": u["username"],
-            "is_admin": u["is_admin"],
-            "submissions": u["submissions"],
-            "solved": u["solved"],
-            "rating": u["rating"] if u["submissions"] > 0 else 1500,
-        }
-        for idx, u in enumerate(user_stats[:10], 1)
-    ]
+            "username": row.username,
+            "is_admin": row.is_admin,
+            "submissions": sub_count,
+            "solved": solved,
+            "rating": (1500 + solved * 50 + sub_count * 10) if sub_count > 0 else 1500,
+        })
+
+    _cache_set("top_users", result)
+    response.headers["Cache-Control"] = "public, max-age=30"
+    return result
 
 
 
@@ -641,11 +681,26 @@ def list_problems(
 
     total = q.count()
     problems = q.offset((page-1)*page_size).limit(page_size).all()
-    
+
+    # Gom count + avg_score cho toàn bộ problems trong 1 aggregate query (tránh N+1)
+    prob_ids = [p.id for p in problems]
+    stats_map = {}
+    if prob_ids:
+        agg_rows = (
+            db.query(
+                Submission.problem_id,
+                func.count(Submission.id).label("cnt"),
+                func.avg(Submission.public_score).label("avg_s"),
+            )
+            .filter(Submission.problem_id.in_(prob_ids))
+            .group_by(Submission.problem_id)
+            .all()
+        )
+        stats_map = {r.problem_id: (int(r.cnt or 0), r.avg_s) for r in agg_rows}
+
     out_items = []
     for p in problems:
-        cnt = db.query(Submission).filter(Submission.problem_id == p.id).count()
-        avg_s = db.query(func.avg(Submission.public_score)).filter(Submission.problem_id == p.id).scalar()
+        cnt, avg_s = stats_map.get(p.id, (0, None))
         p_dict = {
             "id": p.id,
             "code": p.code,
@@ -1051,12 +1106,24 @@ def all_submissions(
 
     q = q.order_by(Submission.created_at.desc())
     total = q.count()
-    subs = q.offset((page-1)*page_size).limit(page_size).all()
-    
+    subs = (
+        q.options(joinedload(Submission.user), joinedload(Submission.problem))
+         .offset((page-1)*page_size)
+         .limit(page_size)
+         .all()
+    )
+
+    # Nạp trước các contest liên quan trong 1 query để tránh N+1 khi kiểm tra private_revealed
+    contest_ids = {s.contest_id for s in subs if s.contest_id}
+    contest_map = {}
+    if contest_ids:
+        for c in db.query(Contest).filter(Contest.id.in_(contest_ids)).all():
+            contest_map[c.id] = c
+
     out = []
     for s in subs:
-        u = db.query(User).filter(User.id == s.user_id).first()
-        p = db.query(Problem).filter(Problem.id == s.problem_id).first()
+        u = s.user
+        p = s.problem
         item = SubmissionOut.model_validate(s)
         item.username = u.username if u else "Anonymous"
         item.problem_code = p.code if p else f"P#{s.problem_id}"
@@ -1072,10 +1139,10 @@ def all_submissions(
         if current_user and current_user.is_admin:
             can_see_private = True
         elif s.contest_id:
-            c = db.query(Contest).filter(Contest.id == s.contest_id).first()
+            c = contest_map.get(s.contest_id)
             if c and c.private_revealed:
                 can_see_private = True
-        
+
         if not can_see_private:
             item.private_score = None
 

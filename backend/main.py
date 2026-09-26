@@ -131,9 +131,12 @@ engine_args = {}
 if "sqlite" in DATABASE_URL:
     engine_args["connect_args"] = {"check_same_thread": False}
 else:
-    # Optimized for Neon / Cloud PostgreSQL serverless connection resilience
+    # Optimized for Neon / Cloud PostgreSQL — handle 50 concurrent users
     engine_args["pool_pre_ping"] = True
     engine_args["pool_recycle"] = 300
+    engine_args["pool_size"] = 10        # Số kết nối thường trực
+    engine_args["max_overflow"] = 20     # Kết nối bổ sung khi cần (tổng tối đa = 30)
+    engine_args["pool_timeout"] = 30     # Chờ tối đa 30s trước khi báo lỗi
 
 engine = create_engine(DATABASE_URL, **engine_args)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)

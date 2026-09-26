@@ -881,6 +881,118 @@ def download_dataset(
     return FileResponse(path, filename=filename_map[file_type], media_type="text/csv")
 
 
+def _build_starter_notebook(code: str, backend_url: str) -> dict:
+    """Sinh Colab starter notebook (.ipynb) đã điền sẵn API mẫu cho 1 bài tập."""
+    def code_cell(src: str):
+        return {"cell_type": "code", "metadata": {}, "execution_count": None,
+                "outputs": [], "source": src.splitlines(keepends=True)}
+
+    def md_cell(src: str):
+        return {"cell_type": "markdown", "metadata": {}, "source": src.splitlines(keepends=True)}
+
+    cells = [
+        md_cell(
+            f"# AI Judge — Starter Notebook cho bài `{code}`\n"
+            "\n"
+            "Notebook này giúp bạn: đăng nhập, tải dataset, train model và nộp bài trực tiếp từ Colab.\n"
+            "\n"
+            "**Bước 1:** Điền `USERNAME` và `PASSWORD` (tài khoản do Ban tổ chức cấp) ở cell dưới rồi chạy lần lượt từng cell."
+        ),
+        code_cell(
+            f'BASE = "{backend_url}"\n'
+            f'PROBLEM = "{code}"\n'
+            'USERNAME = ""  # <-- điền tên đăng nhập\n'
+            'PASSWORD = ""  # <-- điền mật khẩu\n'
+        ),
+        md_cell("## 1. Đăng nhập lấy token"),
+        code_cell(
+            'import requests\n'
+            '\n'
+            'resp = requests.post(f"{BASE}/api/auth/login",\n'
+            '                     json={"username": USERNAME, "password": PASSWORD})\n'
+            'resp.raise_for_status()\n'
+            'TOKEN = resp.json()["access_token"]\n'
+            'HEADERS = {"Authorization": f"Bearer {TOKEN}"}\n'
+            'print("Đăng nhập thành công.")\n'
+        ),
+        md_cell("## 2. Tải dataset (train.csv + X_test.csv + sample_submission.csv)"),
+        code_cell(
+            'for ft, fname in [("train", "train.csv"),\n'
+            '                  ("test", "X_test.csv"),\n'
+            '                  ("sample", "sample_submission.csv")]:\n'
+            '    r = requests.get(f"{BASE}/api/problems/{PROBLEM}/download/{ft}",\n'
+            '                     headers=HEADERS, allow_redirects=True)\n'
+            '    r.raise_for_status()\n'
+            '    with open(fname, "wb") as f:\n'
+            '        f.write(r.content)\n'
+            '    print("Đã tải", fname, f"({len(r.content)} bytes)")\n'
+        ),
+        md_cell(
+            "## 3. Train model của bạn\n"
+            "\n"
+            "Đọc `train.csv`, huấn luyện mô hình, dự đoán trên `X_test.csv` và ghi ra `predictions.csv`.\n"
+            "File nộp phải có cùng cấu trúc cột với `sample_submission.csv`."
+        ),
+        code_cell(
+            'import pandas as pd\n'
+            '\n'
+            'train = pd.read_csv("train.csv")\n'
+            'test = pd.read_csv("X_test.csv")\n'
+            'sample = pd.read_csv("sample_submission.csv")\n'
+            '\n'
+            'print("train:", train.shape, "| test:", test.shape)\n'
+            'print("Các cột cần nộp:", list(sample.columns))\n'
+            '\n'
+            '# TODO: train model tại đây, tạo cột dự đoán.\n'
+            '# Ví dụ nộp thử bằng cách copy nhãn từ sample (baseline):\n'
+            'submission = sample.copy()\n'
+            'submission.to_csv("predictions.csv", index=False)\n'
+            'print("Đã tạo predictions.csv")\n'
+        ),
+        md_cell("## 4. Nộp bài"),
+        code_cell(
+            'with open("predictions.csv", "rb") as f:\n'
+            '    res = requests.post(f"{BASE}/api/problems/{PROBLEM}/submit",\n'
+            '        headers=HEADERS,\n'
+            '        files={"file": ("predictions.csv", f, "text/csv")},\n'
+            '        data={"description": "Nộp từ Google Colab"})\n'
+            'print(res.status_code)\n'
+            'print(res.json())\n'
+        ),
+    ]
+
+    return {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"},
+            "colab": {"provenance": []},
+        },
+        "cells": cells,
+    }
+
+
+@app.get("/api/problems/{code}/starter-notebook", tags=["problems"])
+def starter_notebook(code: str, request: Request, db: Session = Depends(get_db)):
+    """Trả về file .ipynb starter cho bài tập để thí sinh mở/tải và dùng trên Colab."""
+    p = db.query(Problem).filter(Problem.code == code, Problem.is_active == True).first()
+    if not p:
+        raise HTTPException(404, "Không tìm thấy bài tập")
+
+    backend_url = os.getenv("PUBLIC_BASE_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+    nb = _build_starter_notebook(code, backend_url)
+
+    filename = f"aijudge_{code}_starter.ipynb"
+    return JSONResponse(
+        content=nb,
+        headers={
+            "Content-Disposition": f"attachment; filename={filename}",
+            "Cache-Control": "public, max-age=300",
+        },
+    )
+
+
 # ─── Submissions ──────────────────────────────────────────────────────
 def _count_today_submissions(db: Session, user_id: int, problem_id: int) -> int:
     today_start = datetime.now(timezone.utc).replace(tzinfo=None, hour=0, minute=0, second=0, microsecond=0)

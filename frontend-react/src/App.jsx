@@ -17,6 +17,7 @@ import AdminBlogsPage from './pages/AdminBlogsPage';
 import UsersPage from './pages/UsersPage';
 import AboutPage from './pages/AboutPage';
 import FAQPage from './pages/FAQPage';
+import ApiGuidePage from './pages/ApiGuidePage';
 
 function Footer() {
   return (
@@ -56,6 +57,7 @@ function AppLayout() {
         <Route path="/users" element={<UsersPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/faq" element={<FAQPage />} />
+        <Route path="/huong-dan-api" element={<ApiGuidePage />} />
         <Route path="*" element={
           <div id="page-container" style={{ textAlign: 'center', padding: 60 }}>
             <h1 style={{ fontSize: '4rem', color: 'var(--text-muted)', fontFamily: 'monospace' }}>404</h1>

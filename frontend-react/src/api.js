@@ -65,6 +65,10 @@ export const API = {
     return url;
   },
 
+  getStarterNotebookUrl(code) {
+    return `${API_BASE}/api/problems/${code}/starter-notebook`;
+  },
+
   async previewSubmission(subId, token = null) {
     const headers = {};
     const authToken = token || localStorage.getItem('aijudge_token');

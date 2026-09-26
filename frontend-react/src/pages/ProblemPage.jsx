@@ -279,6 +279,26 @@ function ProblemSidebar({ problem, meta, user, token, onTabSelect }) {
               >
                 Tải sample_submission.csv
               </a>
+              <a
+                href={API.getStarterNotebookUrl(code)}
+                className="btn"
+                style={{
+                  textAlign: 'center', padding: '6px 10px', fontSize: '0.8rem',
+                  background: 'rgba(246, 173, 60, 0.12)', color: '#f6ad3c',
+                  border: '1px solid rgba(246, 173, 60, 0.4)', fontWeight: 600,
+                }}
+                download
+                title="Tải notebook starter (.ipynb) rồi tải lên colab.research.google.com"
+              >
+                Tải notebook Colab (.ipynb)
+              </a>
+              <Link
+                to="/huong-dan-api"
+                className="btn"
+                style={{ textAlign: 'center', padding: '5px 10px', fontSize: '0.76rem', background: 'transparent', color: 'var(--text-muted)', border: '1px dashed var(--border-primary)' }}
+              >
+                Hướng dẫn nộp bài qua API / Colab
+              </Link>
             </>
           ) : (
             <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center', padding: '4px 0' }}>

@@ -1,0 +1,174 @@
+import io
+import pytest
+from fastapi.testclient import TestClient
+from main import app, _failed_login_attempts, hash_password, create_token, MAX_SUBMISSION_FILE_SIZE
+from models import Base, User, Problem, Submission, Contest, ContestProblem
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from tests.conftest import TestingSessionLocal, test_engine
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def test_setup():
+    Base.metadata.drop_all(bind=test_engine)
+    Base.metadata.create_all(bind=test_engine)
+    db = TestingSessionLocal()
+    
+    # Tạo user thường và admin
+    user = User(username="contestant_test", email="contestant@test.vn", password_hash=hash_password("pass123"), is_admin=False)
+    admin = User(username="admin_test", email="admin@test.vn", password_hash=hash_password("admin123"), is_admin=True)
+    db.add_all([user, admin])
+    db.commit()
+    db.refresh(user)
+    db.refresh(admin)
+    
+    # Tạo bài tập test
+    prob = Problem(
+        code="SEC-01",
+        name="Bài tập test bảo mật",
+        description="Mô tả bài tập",
+        problem_type="classification",
+        metric="accuracy",
+        is_public=True,
+        is_active=True,
+        train_file="SEC-01/train.csv",
+        test_file="SEC-01/test.csv",
+        answer_file="SEC-01/answer.csv"
+    )
+    db.add(prob)
+    db.commit()
+    db.refresh(prob)
+
+    user_token = create_token({"sub": user.username})
+    admin_token = create_token({"sub": admin.username})
+
+    yield {
+        "db": db,
+        "user": user,
+        "admin": admin,
+        "prob": prob,
+        "user_token": user_token,
+        "admin_token": admin_token,
+        "user_headers": {"Authorization": f"Bearer {user_token}"},
+        "admin_headers": {"Authorization": f"Bearer {admin_token}"}
+    }
+    db.close()
+
+
+def test_serve_spa_path_traversal():
+    """Kiểm tra không bị Path Traversal đọc trộm file bên ngoài thư mục static."""
+    res = client.get("/../../backend/main.py")
+    assert res.status_code in (200, 404)
+    if res.status_code == 200:
+        assert "AI Judge — FastAPI Main Application" not in res.text
+
+
+def test_login_rate_limiting():
+    """Kiểm tra chặn brute-force đăng nhập sau 5 lần thử sai liên tiếp."""
+    _failed_login_attempts.clear()
+    
+    # 5 lần đầu thử sai mật khẩu -> 401
+    for _ in range(5):
+        res = client.post("/api/auth/login", json={"username": "non_existent_user_xyz", "password": "wrong_password"})
+        assert res.status_code == 401
+    
+    # Lần thứ 6 phải bị chặn với 429 Too Many Requests
+    res6 = client.post("/api/auth/login", json={"username": "non_existent_user_xyz", "password": "wrong_password"})
+    assert res6.status_code == 429
+    assert "Quá nhiều lần đăng nhập thất bại" in res6.json()["detail"]
+    
+    _failed_login_attempts.clear()
+
+
+def test_private_leaderboard_requires_admin(test_setup):
+    """Kiểm tra thí sinh bình thường không được xem bảng xếp hạng Private."""
+    prob_code = test_setup["prob"].code
+    # User thường gọi ?type=private -> bị 403
+    res_user = client.get(f"/api/problems/{prob_code}/leaderboard?type=private", headers=test_setup["user_headers"])
+    assert res_user.status_code == 403
+    assert "Chỉ quản trị viên" in res_user.json()["detail"]
+
+    # Admin gọi ?type=private -> thành công (200)
+    res_admin = client.get(f"/api/problems/{prob_code}/leaderboard?type=private", headers=test_setup["admin_headers"])
+    assert res_admin.status_code == 200
+
+
+def test_private_score_masked_in_submissions(test_setup):
+    """Kiểm tra điểm private bị ẩn (None) đối với người dùng không phải admin."""
+    db = test_setup["db"]
+    sub = Submission(
+        user_id=test_setup["user"].id,
+        problem_id=test_setup["prob"].id,
+        status="AC",
+        public_score=0.85,
+        private_score=0.92,
+        contest_id=None
+    )
+    db.add(sub)
+    db.commit()
+
+    # User thường xem danh sách bài nộp
+    res = client.get("/api/submissions", headers=test_setup["user_headers"])
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert len(items) > 0
+    for it in items:
+        assert it["private_score"] is None
+
+    # Admin xem danh sách bài nộp -> thấy điểm private
+    res_admin = client.get("/api/submissions", headers=test_setup["admin_headers"])
+    assert res_admin.status_code == 200
+    admin_items = res_admin.json()["items"]
+    assert any(it["private_score"] == 0.92 for it in admin_items)
+
+
+def test_upcoming_contest_data_hidden_from_guest(test_setup):
+    """Kiểm tra đề thi và dataset của kỳ thi sắp tới không bị rò rỉ."""
+    db = test_setup["db"]
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    future_start = now + timedelta(days=2)
+    future_end = now + timedelta(days=3)
+    
+    # Tạo kỳ thi trong tương lai
+    contest = Contest(
+        name="Kỳ thi tương lai",
+        description="Đang chuẩn bị",
+        start_time=future_start,
+        end_time=future_end,
+        is_public=True,
+        private_revealed=False
+    )
+    db.add(contest)
+    db.commit()
+    db.refresh(contest)
+    
+    prob = test_setup["prob"]
+    cp = ContestProblem(contest_id=contest.id, problem_id=prob.id, order=1)
+    db.add(cp)
+    db.commit()
+
+    # Khách vãng lai xem contest -> status: upcoming, problems: []
+    res = client.get(f"/api/contests/{contest.id}")
+    assert res.status_code == 200
+    assert res.json()["status"] == "upcoming"
+    assert len(res.json()["problems"]) == 0
+
+    # Khách vãng lai thử tải dataset của bài thuộc kỳ thi tương lai -> 403
+    res_dl = client.get(f"/api/problems/{prob.code}/download/train")
+    assert res_dl.status_code == 403
+    assert "chưa bắt đầu" in res_dl.json()["detail"]
+
+
+def test_large_submission_rejected(test_setup):
+    """Kiểm tra file nộp quá 10MB bị từ chối với mã 413."""
+    prob_code = test_setup["prob"].code
+    large_bytes = b"0\n" * (6 * 1024 * 1024)  # ~12MB
+    res = client.post(
+        f"/api/problems/{prob_code}/submit",
+        files={"file": ("large_sub.csv", io.BytesIO(large_bytes), "text/csv")},
+        headers=test_setup["user_headers"]
+    )
+    assert res.status_code == 413
+    assert "Dung lượng file vượt quá giới hạn" in res.json()["detail"]

@@ -42,7 +42,21 @@ def setup_test_db():
         is_admin=False,
         is_active=True,
     )
-    db.add_all([admin, user1])
+    p1 = Problem(
+        code="AI-001",
+        name="Titanic Survival",
+        description="Predict survivors",
+        problem_type="classification",
+        metric="accuracy",
+        ac_threshold=0.8,
+        max_submissions_per_day=3,
+        train_file="AI-001/train.csv",
+        test_file="AI-001/X_test.csv",
+        answer_file="AI-001/y_answer.csv",
+        public_ratio=0.3,
+        is_active=True,
+    )
+    db.add_all([admin, user1, p1])
     db.commit()
     db.close()
 

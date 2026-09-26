@@ -197,10 +197,11 @@ Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, R
     print("[+] Dang khoi tao du lieu mau va tai dataset cho AI Judge...")
 
     # 1. Tạo User Admin duy nhất
+    init_pwd = os.getenv("ADMIN_INIT_PASSWORD", "admin123456")
     admin = User(
         username="admin",
         email="admin@aijudge.vn",
-        password_hash=hash_password("admin123456"),
+        password_hash=hash_password(init_pwd),
         is_admin=True,
         is_active=True
     )

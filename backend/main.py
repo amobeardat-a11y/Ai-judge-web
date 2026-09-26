@@ -14,12 +14,14 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Dict
+import time
+import re
 from contextlib import asynccontextmanager
 
 from fastapi import (
     FastAPI, Depends, HTTPException, status,
-    UploadFile, File, Form, Query
+    UploadFile, File, Form, Query, Request
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -47,6 +49,54 @@ TOKEN_EXPIRE     = 60 * 24 * 7  # 7 days
 UPLOAD_DIR       = Path(os.getenv("UPLOAD_DIR", BASE_DIR / "uploads"))
 DATASET_DIR      = Path(os.getenv("DATASET_DIR", BASE_DIR / "datasets"))
 SUBMISSION_COOLDOWN_SECONDS = int(os.getenv("SUBMISSION_COOLDOWN_SECONDS", "10"))  # Giãn cách tối thiểu giữa 2 lần nộp
+
+# Giới hạn kích thước file chống DoS / tràn RAM
+MAX_SUBMISSION_FILE_SIZE = 10 * 1024 * 1024   # 10 MB cho bài nộp CSV
+MAX_DATASET_FILE_SIZE    = 100 * 1024 * 1024  # 100 MB cho dataset upload
+
+async def read_limited_file(file: UploadFile, max_bytes: int) -> bytes:
+    """Đọc file theo chunk an toàn để ngăn chặn tấn công DoS tràn RAM (OOM)."""
+    chunks = []
+    total = 0
+    chunk_size = 64 * 1024  # 64KB
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Dung lượng file vượt quá giới hạn cho phép ({max_bytes // (1024*1024)}MB)."
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+# In-memory Rate Limiter chống brute-force đăng nhập
+_failed_login_attempts: Dict[str, List[float]] = {}
+MAX_FAILED_LOGINS = 5
+LOCKOUT_WINDOW_SECONDS = 60.0
+
+def check_login_rate_limit(client_ip: str):
+    now = time.time()
+    attempts = _failed_login_attempts.get(client_ip, [])
+    recent = [t for t in attempts if now - t < LOCKOUT_WINDOW_SECONDS]
+    _failed_login_attempts[client_ip] = recent
+    if len(recent) >= MAX_FAILED_LOGINS:
+        retry_after = int(LOCKOUT_WINDOW_SECONDS - (now - recent[0]))
+        raise HTTPException(
+            status_code=429,
+            detail=f"Quá nhiều lần đăng nhập thất bại. Vui lòng thử lại sau {max(1, retry_after)} giây."
+        )
+
+def record_failed_login(client_ip: str):
+    now = time.time()
+    if client_ip not in _failed_login_attempts:
+        _failed_login_attempts[client_ip] = []
+    _failed_login_attempts[client_ip].append(now)
+
+def reset_failed_logins(client_ip: str):
+    _failed_login_attempts.pop(client_ip, None)
 
 # ─── Security: Phát hiện secret key mặc định (nguy hiểm ở production) ─────────
 _IS_PRODUCTION = os.getenv("DATABASE_URL", "").startswith("postgresql")
@@ -331,10 +381,16 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
 
 
 @app.post("/api/auth/login", response_model=TokenOut, tags=["auth"])
-def login(data: LoginIn, db: Session = Depends(get_db)):
+def login(request: Request, data: LoginIn, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "127.0.0.1"
+    check_login_rate_limit(client_ip)
+
     user = db.query(User).filter(User.username == data.username).first()
     if not user or not verify_password(data.password, user.password_hash):
+        record_failed_login(client_ip)
         raise HTTPException(401, "Tên đăng nhập hoặc mật khẩu không đúng")
+    
+    reset_failed_logins(client_ip)
     if not user.is_active:
         raise HTTPException(403, "Tài khoản đã bị vô hiệu hóa")
     if user.expires_at and datetime.now(timezone.utc).replace(tzinfo=None) > user.expires_at:
@@ -617,23 +673,53 @@ def list_problems(
 def get_problem(
     code: str,
     contest_id: Optional[int] = Query(None),
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     p = db.query(Problem).filter(Problem.code == code).first()
     if not p or not p.is_active:
         raise HTTPException(404, "Không tìm thấy bài tập")
     
-    # If problem is private (is_public == False), must be accessed within contest or admin
-    if not p.is_public:
-        in_contest = False
-        if contest_id:
-            in_contest = db.query(ContestProblem).filter(
-                ContestProblem.contest_id == contest_id,
-                ContestProblem.problem_id == p.id
-            ).first() is not None
-        if not in_contest:
-            # We allow reading details if requested directly by contest context
+    # Check current user
+    raw_token = credentials.credentials if credentials else token
+    user = None
+    if raw_token:
+        try:
+            user = get_current_user(raw_token, db)
+        except Exception:
             pass
+    is_admin = bool(user and user.is_admin)
+
+    # If problem is private (is_public == False), must be accessed within an active/ended contest or by admin
+    if not p.is_public and not is_admin:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        in_valid_contest = False
+        if contest_id:
+            cp = (
+                db.query(ContestProblem)
+                .join(Contest, ContestProblem.contest_id == Contest.id)
+                .filter(
+                    ContestProblem.contest_id == contest_id,
+                    ContestProblem.problem_id == p.id,
+                    Contest.start_time <= now
+                )
+                .first()
+            )
+            if cp:
+                in_valid_contest = True
+        if not in_valid_contest:
+            has_valid_contest = (
+                db.query(ContestProblem)
+                .join(Contest, ContestProblem.contest_id == Contest.id)
+                .filter(
+                    ContestProblem.problem_id == p.id,
+                    Contest.start_time <= now
+                )
+                .first()
+            ) is not None
+            if not has_valid_contest:
+                raise HTTPException(403, "Bài tập này đang ở chế độ riêng tư hoặc thuộc kỳ thi chưa bắt đầu.")
 
     return ProblemOut.model_validate(p)
 
@@ -665,11 +751,51 @@ def _resolve_dataset_path(file_path_str: str) -> Path:
 def download_dataset(
     code: str,
     file_type: str,  # train | test | sample
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     p = db.query(Problem).filter(Problem.code == code).first()
     if not p:
         raise HTTPException(404, "Không tìm thấy bài tập")
+
+    raw_token = credentials.credentials if credentials else token
+    user = None
+    if raw_token:
+        try:
+            user = get_current_user(raw_token, db)
+        except Exception:
+            pass
+    is_admin = bool(user and user.is_admin)
+
+    if not is_admin:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        # Chặn tải nếu bài tập thuộc kỳ thi chưa bắt đầu
+        upcoming = (
+            db.query(Contest)
+            .join(ContestProblem, Contest.id == ContestProblem.contest_id)
+            .filter(
+                ContestProblem.problem_id == p.id,
+                Contest.start_time > now
+            )
+            .first()
+        )
+        if upcoming:
+            raise HTTPException(403, f"Bài tập thuộc kỳ thi '{upcoming.name}' chưa bắt đầu. Bộ dữ liệu sẽ mở khi kỳ thi diễn ra.")
+        
+        # Chặn tải nếu bài tập ở chế độ riêng tư và không nằm trong kỳ thi đang/đã diễn ra
+        if not p.is_public:
+            has_started = (
+                db.query(Contest)
+                .join(ContestProblem, Contest.id == ContestProblem.contest_id)
+                .filter(
+                    ContestProblem.problem_id == p.id,
+                    Contest.start_time <= now
+                )
+                .first()
+            ) is not None
+            if not has_started:
+                raise HTTPException(403, "Bài tập này đang ở chế độ riêng tư.")
 
     # External dataset redirect for large datasets (Google Drive / R2 / Hugging Face)
     if file_type == "train" and p.train_url:
@@ -768,10 +894,13 @@ async def submit(
                     detail=f"Thao tác quá nhanh! Vui lòng chờ {wait_sec}s nữa trước khi nộp bài tiếp."
                 )
 
-    # Get submission content
+    # Get submission content with size limit
     if file:
-        content = (await file.read()).decode("utf-8", errors="replace")
+        content_bytes = await read_limited_file(file, MAX_SUBMISSION_FILE_SIZE)
+        content = content_bytes.decode("utf-8", errors="replace")
     elif text:
+        if len(text.encode("utf-8")) > MAX_SUBMISSION_FILE_SIZE:
+            raise HTTPException(413, "Nội dung dự đoán vượt quá giới hạn cho phép (tối đa 10MB).")
         content = text
     else:
         raise HTTPException(400, "Vui lòng chọn file CSV hoặc dán nội dung dự đoán.")
@@ -866,6 +995,11 @@ def my_submissions(
         item.problem_name = problem.name
         item.metric = problem.metric
         item.can_download = True
+        # Protect private score if submission is part of an unrevealed contest and user is not admin
+        if not user.is_admin and s.contest_id:
+            c = db.query(Contest).filter(Contest.id == s.contest_id).first()
+            if c and not c.private_revealed:
+                item.private_score = None
         out.append(item)
     return out
 
@@ -929,6 +1063,19 @@ def all_submissions(
             item.can_download = (s.user_id == current_user.id or current_user.is_admin)
         else:
             item.can_download = False
+
+        # Protect private score: only admin or participants if contest private is revealed
+        can_see_private = False
+        if current_user and current_user.is_admin:
+            can_see_private = True
+        elif s.contest_id:
+            c = db.query(Contest).filter(Contest.id == s.contest_id).first()
+            if c and c.private_revealed:
+                can_see_private = True
+        
+        if not can_see_private:
+            item.private_score = None
+
         out.append(item)
 
     return {"total": total, "items": out}
@@ -1018,11 +1165,24 @@ def preview_submission_content(
 def leaderboard(
     code: str,
     type: str = "public",    # public | private
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     problem = db.query(Problem).filter(Problem.code == code).first()
     if not problem:
         raise HTTPException(404, "Không tìm thấy bài tập")
+
+    if type == "private":
+        raw_token = credentials.credentials if credentials else token
+        user = None
+        if raw_token:
+            try:
+                user = get_current_user(raw_token, db)
+            except Exception:
+                pass
+        if not user or not user.is_admin:
+            raise HTTPException(403, "Chỉ quản trị viên mới có quyền xem bảng xếp hạng Private của bài tập.")
 
     metric_col = Submission.public_score if type == "public" else Submission.private_score
 
@@ -1075,16 +1235,18 @@ def list_contests(db: Session = Depends(get_db)):
     out = []
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     for c in contests:
+        is_upcoming = now < c.start_time
         problems_info = []
-        for cp in sorted(c.problems, key=lambda x: x.order):
-            p = cp.problem
-            if p and p.is_active:
-                problems_info.append({
-                    "code": p.code,
-                    "name": p.name,
-                    "metric": p.metric,
-                    "problem_type": p.problem_type,
-                })
+        if not is_upcoming:
+            for cp in sorted(c.problems, key=lambda x: x.order):
+                p = cp.problem
+                if p and p.is_active:
+                    problems_info.append({
+                        "code": p.code,
+                        "name": p.name,
+                        "metric": p.metric,
+                        "problem_type": p.problem_type,
+                    })
         out.append({
             "id": c.id,
             "name": c.name,
@@ -1099,26 +1261,43 @@ def list_contests(db: Session = Depends(get_db)):
 
 
 @app.get("/api/contests/{contest_id}", tags=["contests"])
-def get_contest(contest_id: int, db: Session = Depends(get_db)):
+def get_contest(
+    contest_id: int,
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    token: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
     c = db.query(Contest).filter(Contest.id == contest_id).first()
     if not c:
         raise HTTPException(404, "Không tìm thấy kỳ thi")
     now = datetime.now(timezone.utc).replace(tzinfo=None)
+
+    raw_token = credentials.credentials if credentials else token
+    user = None
+    if raw_token:
+        try:
+            user = get_current_user(raw_token, db)
+        except Exception:
+            pass
+    is_admin = bool(user and user.is_admin)
+
+    is_upcoming = now < c.start_time
     problems_info = []
-    for cp in sorted(c.problems, key=lambda x: x.order):
-        p = cp.problem
-        if p:
-            problems_info.append({
-                "id": p.id,
-                "code": p.code,
-                "name": p.name,
-                "description": p.description,
-                "metric": p.metric,
-                "problem_type": p.problem_type,
-                "ac_threshold": p.ac_threshold,
-                "max_submissions_per_day": p.max_submissions_per_day,
-                "is_active": p.is_active
-            })
+    if not is_upcoming or is_admin:
+        for cp in sorted(c.problems, key=lambda x: x.order):
+            p = cp.problem
+            if p:
+                problems_info.append({
+                    "id": p.id,
+                    "code": p.code,
+                    "name": p.name,
+                    "description": p.description,
+                    "metric": p.metric,
+                    "problem_type": p.problem_type,
+                    "ac_threshold": p.ac_threshold,
+                    "max_submissions_per_day": p.max_submissions_per_day,
+                    "is_active": p.is_active
+                })
     
     contest_prob_ids = [cp.problem_id for cp in c.problems]
     subs_q = db.query(Submission).filter(
@@ -1152,11 +1331,24 @@ def get_contest(contest_id: int, db: Session = Depends(get_db)):
 def get_contest_leaderboard(
     contest_id: int,
     type: str = "public",  # public | private
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
+    token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     c = db.query(Contest).filter(Contest.id == contest_id).first()
     if not c:
         raise HTTPException(404, "Không tìm thấy kỳ thi")
+    
+    if type == "private" and not c.private_revealed:
+        raw_token = credentials.credentials if credentials else token
+        user = None
+        if raw_token:
+            try:
+                user = get_current_user(raw_token, db)
+            except Exception:
+                pass
+        if not user or not user.is_admin:
+            raise HTTPException(403, "Điểm và bảng xếp hạng Private của kỳ thi này chưa được công bố.")
     
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     status_str = "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
@@ -1520,7 +1712,7 @@ async def admin_inspect_csv(
     if not file.filename.endswith(('.csv', '.txt')):
         raise HTTPException(400, "Vui lòng chọn file có định dạng CSV (.csv hoặc .txt)")
     
-    content = await file.read()
+    content = await read_limited_file(file, MAX_DATASET_FILE_SIZE)
     try:
         df = pd.read_csv(io.BytesIO(content), nrows=500)
     except Exception as e:
@@ -1593,12 +1785,12 @@ async def admin_create_problem_auto_split(
       - sample_submission.csv: File nộp bài mẫu
     """
     code = code.strip().upper()
-    if not code:
-        raise HTTPException(400, "Mã bài tập không được để trống")
+    if not code or not re.match(r'^[A-Z0-9_-]{2,30}$', code):
+        raise HTTPException(400, "Mã bài tập không hợp lệ (2-30 ký tự, chỉ gồm chữ cái, chữ số, _ hoặc -)")
     if db.query(Problem).filter(Problem.code == code).first():
         raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống. Vui lòng chọn mã khác.")
     
-    content = await dataset_file.read()
+    content = await read_limited_file(dataset_file, MAX_DATASET_FILE_SIZE)
     try:
         df = pd.read_csv(io.BytesIO(content))
     except Exception as e:
@@ -1707,8 +1899,8 @@ async def admin_create_problem_manual(
 ):
     """Tạo bài tập với bộ dữ liệu upload thủ công từng file."""
     code = code.strip().upper()
-    if not code:
-        raise HTTPException(400, "Mã bài tập không được để trống")
+    if not code or not re.match(r'^[A-Z0-9_-]{2,30}$', code):
+        raise HTTPException(400, "Mã bài tập không hợp lệ (2-30 ký tự, chỉ gồm chữ cái, chữ số, _ hoặc -)")
     if db.query(Problem).filter(Problem.code == code).first():
         raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống.")
     
@@ -1799,17 +1991,17 @@ async def admin_create_problem_external(
     Hệ thống chỉ lưu trữ file đáp án y_answer.csv (Ground Truth) để chấm điểm và link tải dữ liệu.
     """
     code = code.strip().upper()
-    if not code:
-        raise HTTPException(400, "Mã bài tập không được để trống")
+    if not code or not re.match(r'^[A-Z0-9_-]{2,30}$', code):
+        raise HTTPException(400, "Mã bài tập không hợp lệ (2-30 ký tự, chỉ gồm chữ cái, chữ số, _ hoặc -)")
     if db.query(Problem).filter(Problem.code == code).first():
         raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống.")
     
     train_url = train_url.strip()
     test_url = test_url.strip()
-    if not train_url:
-        raise HTTPException(400, "Đường link tập huấn luyện (Train Dataset URL) không được để trống.")
-    if not test_url:
-        raise HTTPException(400, "Đường link tập kiểm thử (Test Dataset URL) không được để trống.")
+    if not train_url or not train_url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Đường link Train Dataset phải là URL hợp lệ (bắt đầu bằng http:// hoặc https://).")
+    if not test_url or not test_url.startswith(("http://", "https://")):
+        raise HTTPException(400, "Đường link Test Dataset phải là URL hợp lệ (bắt đầu bằng http:// hoặc https://).")
 
     prob_dir = DATASET_DIR / code
     prob_dir.mkdir(parents=True, exist_ok=True)
@@ -1900,8 +2092,12 @@ def admin_export_dataset(
     if not admin.is_admin:
         raise HTTPException(403, "Chỉ quản trị viên mới có quyền tải trọn bộ dataset.")
 
-    prob_dir = DATASET_DIR / code
-    if not prob_dir.exists():
+    p = db.query(Problem).filter(Problem.code == code).first()
+    if not p:
+        raise HTTPException(404, f"Không tìm thấy bài tập {code}")
+
+    prob_dir = (DATASET_DIR / p.code).resolve()
+    if not prob_dir.is_relative_to(DATASET_DIR.resolve()) or not prob_dir.exists():
         raise HTTPException(404, f"Không tìm thấy thư mục dataset của bài {code}")
     
     zip_buffer = io.BytesIO()
@@ -2168,7 +2364,7 @@ def admin_batch_generate_users(
     """Tự động sinh hàng loạt tài khoản thi đấu kèm mật khẩu ngẫu nhiên và ngày hết hạn."""
     import secrets
     count = max(1, min(200, data.count))
-    prefix = data.prefix.strip().lower() or "contestant"
+    prefix = re.sub(r'[^a-z0-9_]', '', data.prefix.strip().lower()) or "contestant"
     
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if data.expiry_mode == "3_months":
@@ -2354,9 +2550,13 @@ if REACT_DIST.exists():
         # Don't intercept API routes
         if full_path.startswith("api"):
             raise HTTPException(404, "API endpoint not found")
-        file_path = REACT_DIST / full_path
-        if file_path.is_file():
-            return FileResponse(file_path)
+        try:
+            resolved_dist = REACT_DIST.resolve()
+            resolved_path = (REACT_DIST / full_path).resolve()
+            if resolved_path.is_file() and resolved_path.is_relative_to(resolved_dist):
+                return FileResponse(resolved_path)
+        except Exception:
+            pass
         return FileResponse(REACT_DIST / "index.html")
 
 

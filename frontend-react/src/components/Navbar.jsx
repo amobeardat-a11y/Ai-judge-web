@@ -24,6 +24,7 @@ export default function Navbar() {
       children: [
         { path: '/about', label: 'About' },
         { path: '/faq', label: 'FAQ' },
+        { path: '/huong-dan-api', label: 'Nộp bài qua API / Colab' },
       ]
     },
   ];

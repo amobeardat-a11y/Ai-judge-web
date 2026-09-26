@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
-import { API, timeAgo, formatDate, getScoreLevel, formatScore } from '../api';
+import { API, timeAgo, getScoreLevel, formatScore } from '../api';
 import { useAuth } from '../AuthContext';
 import { PROBLEM_METADATA } from '../problemData';
 
@@ -252,7 +252,7 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
                 </div>
               )}
               <a
-                href={problem.train_url || `${API.base}/api/problems/${code}/download/train`}
+                href={problem.train_url || API.getDatasetDownloadUrl(code, 'train', token)}
                 target={problem.train_url ? "_blank" : undefined}
                 rel={problem.train_url ? "noopener noreferrer" : undefined}
                 className="btn btn-primary"
@@ -262,7 +262,7 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
                 {problem.is_external_dataset ? 'Tải tập Huấn luyện (Train) ↗' : 'Tải train.csv (có nhãn)'}
               </a>
               <a
-                href={problem.test_url || `${API.base}/api/problems/${code}/download/test`}
+                href={problem.test_url || API.getDatasetDownloadUrl(code, 'test', token)}
                 target={problem.test_url ? "_blank" : undefined}
                 rel={problem.test_url ? "noopener noreferrer" : undefined}
                 className="btn"
@@ -272,7 +272,7 @@ function ProblemSidebar({ problem, meta, user, onTabSelect }) {
                 {problem.is_external_dataset ? 'Tải tập Kiểm thử (Test) ↗' : 'Tải X_test.csv (không nhãn)'}
               </a>
               <a
-                href={`${API.base}/api/problems/${code}/download/sample`}
+                href={API.getDatasetDownloadUrl(code, 'sample', token)}
                 className="btn"
                 style={{ textAlign: 'center', padding: '5px 10px', fontSize: '0.78rem', color: 'var(--text-secondary)' }}
                 download

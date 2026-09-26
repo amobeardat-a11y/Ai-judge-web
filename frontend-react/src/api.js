@@ -22,9 +22,12 @@ export const API = {
     }
   },
 
-  async getProblem(code, contestId = null) {
+  async getProblem(code, contestId = null, token = null) {
     const qs = contestId ? `?contest_id=${contestId}` : '';
-    const r = await fetch(`${API_BASE}/api/problems/${code}${qs}`);
+    const headers = {};
+    const authToken = token || localStorage.getItem('aijudge_token');
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const r = await fetch(`${API_BASE}/api/problems/${code}${qs}`, { headers });
     if (!r.ok) throw new Error((await r.json()).detail || 'Không tìm thấy bài tập');
     return r.json();
   },
@@ -39,7 +42,8 @@ export const API = {
       });
       const qs = new URLSearchParams(cleanParams).toString();
       const headers = {};
-      if (token) headers['Authorization'] = `Bearer ${token}`;
+      const authToken = token || localStorage.getItem('aijudge_token');
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
       const r = await fetch(`${API_BASE}/api/submissions?${qs}`, { headers });
       return r.json();
     } catch {
@@ -49,21 +53,33 @@ export const API = {
 
   getSubmissionDownloadUrl(subId, token = null) {
     let url = `${API_BASE}/api/submissions/${subId}/download`;
-    if (token) url += `?token=${encodeURIComponent(token)}`;
+    const authToken = token || localStorage.getItem('aijudge_token');
+    if (authToken) url += `?token=${encodeURIComponent(authToken)}`;
+    return url;
+  },
+
+  getDatasetDownloadUrl(code, fileType, token = null) {
+    let url = `${API_BASE}/api/problems/${code}/download/${fileType}`;
+    const authToken = token || localStorage.getItem('aijudge_token');
+    if (authToken) url += `?token=${encodeURIComponent(authToken)}`;
     return url;
   },
 
   async previewSubmission(subId, token = null) {
     const headers = {};
-    if (token) headers['Authorization'] = `Bearer ${token}`;
+    const authToken = token || localStorage.getItem('aijudge_token');
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
     const r = await fetch(`${API_BASE}/api/submissions/${subId}/preview`, { headers });
     if (!r.ok) throw new Error((await r.json()).detail || 'Không thể xem nội dung bài nộp');
     return r.json();
   },
 
-  async getLeaderboard(code, type = 'public') {
+  async getLeaderboard(code, type = 'public', token = null) {
     try {
-      const r = await fetch(`${API_BASE}/api/problems/${code}/leaderboard?type=${type}`);
+      const headers = {};
+      const authToken = token || localStorage.getItem('aijudge_token');
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      const r = await fetch(`${API_BASE}/api/problems/${code}/leaderboard?type=${type}`, { headers });
       return r.json();
     } catch {
       return { entries: [], metric: 'accuracy', type };
@@ -79,15 +95,21 @@ export const API = {
     }
   },
 
-  async getContest(id) {
-    const r = await fetch(`${API_BASE}/api/contests/${id}`);
+  async getContest(id, token = null) {
+    const headers = {};
+    const authToken = token || localStorage.getItem('aijudge_token');
+    if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+    const r = await fetch(`${API_BASE}/api/contests/${id}`, { headers });
     if (!r.ok) throw new Error((await r.json()).detail || 'Không tìm thấy thông tin kỳ thi');
     return r.json();
   },
 
-  async getContestLeaderboard(id, type = 'public') {
+  async getContestLeaderboard(id, type = 'public', token = null) {
     try {
-      const r = await fetch(`${API_BASE}/api/contests/${id}/leaderboard?type=${type}`);
+      const headers = {};
+      const authToken = token || localStorage.getItem('aijudge_token');
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      const r = await fetch(`${API_BASE}/api/contests/${id}/leaderboard?type=${type}`, { headers });
       return r.json();
     } catch {
       return { entries: [], type, problems: [] };

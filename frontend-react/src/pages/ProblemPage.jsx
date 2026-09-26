@@ -167,7 +167,7 @@ function RichMarkdown({ content }) {
 }
 
 // ===== Sidebar Left Component =====
-function ProblemSidebar({ problem, meta, user, onTabSelect }) {
+function ProblemSidebar({ problem, meta, user, token, onTabSelect }) {
   const code = problem.code;
   const m = (problem.metric || '').toLowerCase();
   const isRegression = m.includes('rmse') || m.includes('mae');
@@ -1071,6 +1071,7 @@ export default function ProblemPage() {
           problem={problem}
           meta={meta}
           user={user}
+          token={token}
           onTabSelect={setActiveTab}
         />
 

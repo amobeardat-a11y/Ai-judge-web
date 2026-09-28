@@ -192,6 +192,15 @@ Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, R
             print("[+] Da tao cac blog mac dinh cho AI Judge!")
 
     if db.query(Problem).count() > 0:
+        # DB đã có bài gốc: chỉ bổ sung 5 bài khó nếu còn thiếu (idempotent).
+        try:
+            from hard_problems import ensure_hard_problems
+            added = ensure_hard_problems(db, dataset_dir)
+            if added:
+                print(f"[+] Da bo sung {len(added)} bai kho: {added}")
+        except Exception as e:
+            db.rollback()
+            print(f"[!] Khong the bo sung bai kho: {e}")
         return
 
     print("[+] Dang khoi tao du lieu mau va tai dataset cho AI Judge...")
@@ -719,7 +728,18 @@ Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, R
         db.add_all([blog1, blog2])
         db.commit()
 
+    # 5. Thêm 5 bài khó AI-012..AI-016 (dùng chung module hard_problems)
+    try:
+        from hard_problems import ensure_hard_problems
+        added = ensure_hard_problems(db, dataset_dir)
+        if added:
+            print(f"[+] Da them {len(added)} bai kho: {added}")
+    except Exception as e:
+        db.rollback()
+        print(f"[!] Khong the them bai kho: {e}")
+
     print("[+] Da tao xong toan bo cac bai tap AI, contest va blog hoan thien!")
+
 
 if __name__ == "__main__":
     import sys

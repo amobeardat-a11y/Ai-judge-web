@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg14" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0a1a"/>
+      <stop offset="50%" stop-color="#12102a"/>
+      <stop offset="100%" stop-color="#05050f"/>
+    </linearGradient>
+    <linearGradient id="probGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#a066ff"/>
+      <stop offset="100%" stop-color="#00e5ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg14)"/>
+  <g opacity="0.10" stroke="#a066ff" stroke-width="1">
+    <line x1="0" y1="135" x2="1200" y2="135"/>
+    <line x1="0" y1="270" x2="1200" y2="270"/>
+    <line x1="0" y1="405" x2="1200" y2="405"/>
+    <line x1="0" y1="540" x2="1200" y2="540"/>
+    <line x1="240" y1="0" x2="240" y2="675"/>
+    <line x1="480" y1="0" x2="480" y2="675"/>
+    <line x1="720" y1="0" x2="720" y2="675"/>
+    <line x1="960" y1="0" x2="960" y2="675"/>
+  </g>
+  <text x="600" y="70" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="28" font-weight="800" fill="#a066ff" letter-spacing="2">PROBABILISTIC SIGNAL CLASSIFICATION</text>
+  <text x="600" y="102" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="16" fill="#a99bc4">LOG LOSS — CALIBRATED PROBABILITY OUTPUT</text>
+
+  <!-- Sigmoid curve -->
+  <g transform="translate(200,480)">
+    <path d="M 0 0 C 200 0 250 -260 400 -260 C 550 -260 600 0 800 0"
+          fill="none" stroke="url(#probGrad)" stroke-width="5" opacity="0.9"/>
+    <line x1="-20" y1="0" x2="820" y2="0" stroke="#a99bc4" stroke-width="2" opacity="0.4"/>
+    <line x1="0" y1="30" x2="0" y2="-300" stroke="#a99bc4" stroke-width="2" opacity="0.4"/>
+  </g>
+
+  <!-- Probability bars -->
+  <g transform="translate(500,180)">
+    <rect x="0"   y="0" width="34" height="70" rx="4" fill="#a066ff" opacity="0.85"/>
+    <rect x="50"  y="20" width="34" height="50" rx="4" fill="#00e5ff" opacity="0.7"/>
+    <rect x="100" y="-10" width="34" height="80" rx="4" fill="#a066ff" opacity="0.9"/>
+    <rect x="150" y="35" width="34" height="35" rx="4" fill="#00e5ff" opacity="0.6"/>
+  </g>
+</svg>

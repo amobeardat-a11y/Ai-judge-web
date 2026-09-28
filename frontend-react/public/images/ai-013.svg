@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg13" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a0f1a"/>
+      <stop offset="50%" stop-color="#0e162a"/>
+      <stop offset="100%" stop-color="#05080f"/>
+    </linearGradient>
+    <linearGradient id="houseGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffb347"/>
+      <stop offset="100%" stop-color="#ff7b00"/>
+    </linearGradient>
+    <linearGradient id="lineGrad13" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4da6ff"/>
+      <stop offset="100%" stop-color="#00e5ff"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg13)"/>
+  <g opacity="0.10" stroke="#4da6ff" stroke-width="1">
+    <line x1="0" y1="135" x2="1200" y2="135"/>
+    <line x1="0" y1="270" x2="1200" y2="270"/>
+    <line x1="0" y1="405" x2="1200" y2="405"/>
+    <line x1="0" y1="540" x2="1200" y2="540"/>
+    <line x1="240" y1="0" x2="240" y2="675"/>
+    <line x1="480" y1="0" x2="480" y2="675"/>
+    <line x1="720" y1="0" x2="720" y2="675"/>
+    <line x1="960" y1="0" x2="960" y2="675"/>
+  </g>
+  <text x="600" y="70" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="28" font-weight="800" fill="#4da6ff" letter-spacing="2">REAL ESTATE PRICE PREDICTION</text>
+  <text x="600" y="102" text-anchor="middle" font-family="'Source Sans Pro', sans-serif" font-size="16" fill="#8badc4">ROBUST REGRESSION — R² SCORE (NON-LINEAR + NOISY)</text>
+
+  <!-- Houses -->
+  <g transform="translate(250,320)">
+    <polygon points="0,60 60,0 120,60" fill="url(#houseGrad)"/>
+    <rect x="15" y="60" width="90" height="80" fill="#ff8c1a" opacity="0.85"/>
+    <rect x="45" y="90" width="30" height="50" fill="#0e162a"/>
+  </g>
+  <g transform="translate(430,350)">
+    <polygon points="0,50 50,0 100,50" fill="url(#houseGrad)" opacity="0.8"/>
+    <rect x="12" y="50" width="76" height="70" fill="#ff8c1a" opacity="0.7"/>
+    <rect x="38" y="75" width="26" height="45" fill="#0e162a"/>
+  </g>
+
+  <!-- Regression scatter + line -->
+  <g transform="translate(650,420)">
+    <line x1="0" y1="0" x2="480" y2="-220" stroke="url(#lineGrad13)" stroke-width="4"/>
+    <circle cx="40"  cy="-30" r="6" fill="#00e5ff" opacity="0.8"/>
+    <circle cx="120" cy="-40" r="6" fill="#00e5ff" opacity="0.8"/>
+    <circle cx="180" cy="-110" r="6" fill="#00e5ff" opacity="0.8"/>
+    <circle cx="260" cy="-90" r="6" fill="#00e5ff" opacity="0.8"/>
+    <circle cx="340" cy="-180" r="6" fill="#00e5ff" opacity="0.8"/>
+    <circle cx="420" cy="-160" r="6" fill="#00e5ff" opacity="0.8"/>
+    <circle cx="460" cy="-230" r="6" fill="#00e5ff" opacity="0.8"/>
+  </g>
+</svg>

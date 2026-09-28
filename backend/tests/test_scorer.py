@@ -13,6 +13,8 @@ from scorer import (
     rmse,
     mae,
     auc_roc,
+    smape,
+    quadratic_weighted_kappa,
     _detect_and_parse_csv,
     _detect_header,
     extract_prediction_values,
@@ -71,6 +73,54 @@ class TestMetricsCalculation:
         scores_str = ["0.85", "0.15"]
         truth_str = ["M", "B"]
         assert auc_roc(scores_str, truth_str) == 1.0
+
+
+class TestNewMetricsSmapeAndKappa:
+    """Kiem tra metric moi: sMAPE va Quadratic Weighted Kappa."""
+
+    def test_smape_perfect(self):
+        assert abs(smape(["100", "200", "50"], ["100", "200", "50"])) < 1e-6
+
+    def test_smape_known_value(self):
+        # pred=110, truth=100: |10| / ((110+100)/2) = 10/105 -> ~9.5238%
+        val = smape(["110"], ["100"])
+        assert abs(val - (10.0 / 105.0 * 100.0)) < 1e-4
+
+    def test_smape_symmetric(self):
+        a = smape(["120"], ["100"])
+        b = smape(["100"], ["120"])
+        assert abs(a - b) < 1e-6
+
+    def test_smape_length_mismatch(self):
+        assert smape(["1", "2"], ["1"]) == float("inf")
+
+    def test_kappa_perfect_agreement(self):
+        assert abs(quadratic_weighted_kappa(["3", "4", "5", "6"], ["3", "4", "5", "6"]) - 1.0) < 1e-6
+
+    def test_kappa_penalizes_far_errors(self):
+        truth = ["3", "4", "5", "6", "7", "8"]
+        near = ["4", "5", "6", "7", "8", "7"]
+        far = ["8", "3", "8", "3", "3", "3"]
+        assert quadratic_weighted_kappa(near, truth) > quadratic_weighted_kappa(far, truth)
+
+    def test_kappa_length_mismatch(self):
+        assert quadratic_weighted_kappa(["1", "2"], ["1"]) == 0.0
+
+    def test_kappa_via_score_submission(self):
+        sub = "quality\n3\n4\n5\n6\n7\n8\n"
+        ans = "quality\n3\n4\n5\n6\n7\n8\n"
+        res = score_submission(sub, ans, "quadratic_weighted_kappa", 0.30, 1, 1, problem_id=12)
+        assert res["status"] != "error"
+        assert res["higher_is_better"] is True
+        assert abs(res["private_score"] - 1.0) < 1e-6
+
+    def test_smape_via_score_submission(self):
+        sub = "sales\n100\n200\n300\n400\n"
+        ans = "sales\n100\n200\n300\n400\n"
+        res = score_submission(sub, ans, "smape", 0.30, 1, 1, problem_id=16)
+        assert res["status"] != "error"
+        assert res["higher_is_better"] is False
+        assert abs(res["private_score"]) < 1e-4
 
 
 class TestHeaderDetectionAndParsing:

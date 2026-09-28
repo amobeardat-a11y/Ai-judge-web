@@ -583,5 +583,273 @@ export const PROBLEM_METADATA = {
       { Exited: 0 },
       { Exited: 0 }
     ]
+  },
+
+  'AI-012': {
+    image: '/images/ai-012.svg',
+    tagline: 'Dự đoán điểm chất lượng rượu vang theo thang thứ bậc (ordinal 3→8) từ 11 chỉ số hoá – lý, chấm điểm bằng Quadratic Weighted Kappa.',
+    files: [
+      { name: 'train.csv', rows: 750, cols: 12, size: '78 KB', desc: '750 mẫu rượu kèm 11 đặc trưng hoá – lý và điểm chất lượng (quality 3–8).' },
+      { name: 'X_test.csv', rows: 250, cols: 11, size: '24 KB', desc: '250 mẫu kiểm thử cần dự đoán điểm chất lượng.' },
+      { name: 'sample_submission.csv', rows: 250, cols: 1, size: '1 KB', desc: 'File mẫu định dạng nộp bài với cột quality.' }
+    ],
+    column_types: {
+      fixed_acidity: 'float64',
+      volatile_acidity: 'float64',
+      citric_acid: 'float64',
+      residual_sugar: 'float64',
+      chlorides: 'float64',
+      free_sulfur_dioxide: 'float64',
+      total_sulfur_dioxide: 'float64',
+      density: 'float64',
+      pH: 'float64',
+      sulphates: 'float64',
+      alcohol: 'float64',
+      quality: 'int64'
+    },
+    target_column: 'quality',
+    dictionary: [
+      { col: 'fixed_acidity', type: 'float64', desc: 'Độ axit cố định (g/L) — chủ yếu axit tartaric', sample: '7.4, 11.2, 6.3...' },
+      { col: 'volatile_acidity', type: 'float64', desc: 'Độ axit bay hơi (g/L) — cao gây mùi giấm khó chịu', sample: '0.70, 0.34, 0.88...' },
+      { col: 'citric_acid', type: 'float64', desc: 'Hàm lượng axit citric — tạo độ tươi cho rượu', sample: '0.0, 0.36, 0.71...' },
+      { col: 'residual_sugar', type: 'float64', desc: 'Đường còn lại sau lên men (g/L)', sample: '1.9, 6.5, 12.3...' },
+      { col: 'chlorides', type: 'float64', desc: 'Hàm lượng muối (natri clorua)', sample: '0.076, 0.045, 0.11...' },
+      { col: 'free_sulfur_dioxide', type: 'float64', desc: 'SO₂ tự do — chống oxy hoá và vi khuẩn', sample: '11, 34, 25...' },
+      { col: 'total_sulfur_dioxide', type: 'float64', desc: 'Tổng SO₂ (tự do + liên kết)', sample: '34, 120, 98...' },
+      { col: 'density', type: 'float64', desc: 'Khối lượng riêng của rượu (g/cm³)', sample: '0.9978, 0.9951...' },
+      { col: 'pH', type: 'float64', desc: 'Độ pH — mức độ axit/bazơ (2.8–3.9)', sample: '3.51, 3.20, 2.93...' },
+      { col: 'sulphates', type: 'float64', desc: 'Phụ gia sulphate — góp phần bảo quản & vị', sample: '0.56, 0.88, 1.12...' },
+      { col: 'alcohol', type: 'float64', desc: 'Nồng độ cồn (% thể tích) — yếu tố ảnh hưởng mạnh', sample: '9.4, 12.8, 10.5...' },
+      { col: 'quality (Target)', type: 'int64 (3–8)', desc: 'Điểm chất lượng thứ bậc do chuyên gia đánh giá', sample: '5, 6, 7, 4...' }
+    ],
+    train_preview: [
+      { fixed_acidity: 7.4, volatile_acidity: 0.70, citric_acid: 0.00, residual_sugar: 1.9, chlorides: 0.076, free_sulfur_dioxide: 11, total_sulfur_dioxide: 34, density: 0.9978, pH: 3.51, sulphates: 0.56, alcohol: 9.4, quality: 5 },
+      { fixed_acidity: 11.2, volatile_acidity: 0.34, citric_acid: 0.56, residual_sugar: 2.5, chlorides: 0.052, free_sulfur_dioxide: 24, total_sulfur_dioxide: 78, density: 0.9968, pH: 3.20, sulphates: 0.88, alcohol: 12.8, quality: 7 },
+      { fixed_acidity: 6.3, volatile_acidity: 0.88, citric_acid: 0.12, residual_sugar: 4.1, chlorides: 0.110, free_sulfur_dioxide: 8, total_sulfur_dioxide: 42, density: 0.9990, pH: 3.44, sulphates: 0.45, alcohol: 9.1, quality: 4 },
+      { fixed_acidity: 8.9, volatile_acidity: 0.42, citric_acid: 0.71, residual_sugar: 6.5, chlorides: 0.045, free_sulfur_dioxide: 34, total_sulfur_dioxide: 120, density: 0.9951, pH: 2.93, sulphates: 1.12, alcohol: 11.5, quality: 6 },
+      { fixed_acidity: 10.1, volatile_acidity: 0.28, citric_acid: 0.48, residual_sugar: 2.1, chlorides: 0.058, free_sulfur_dioxide: 19, total_sulfur_dioxide: 66, density: 0.9962, pH: 3.15, sulphates: 0.95, alcohol: 13.2, quality: 7 }
+    ],
+    test_preview: [
+      { fixed_acidity: 7.8, volatile_acidity: 0.61, citric_acid: 0.29, residual_sugar: 2.6, chlorides: 0.086, free_sulfur_dioxide: 14, total_sulfur_dioxide: 47, density: 0.9975, pH: 3.38, sulphates: 0.62, alcohol: 9.8 },
+      { fixed_acidity: 9.5, volatile_acidity: 0.39, citric_acid: 0.52, residual_sugar: 3.2, chlorides: 0.049, free_sulfur_dioxide: 28, total_sulfur_dioxide: 91, density: 0.9958, pH: 3.05, sulphates: 0.91, alcohol: 12.1 },
+      { fixed_acidity: 6.7, volatile_acidity: 0.95, citric_acid: 0.08, residual_sugar: 5.4, chlorides: 0.130, free_sulfur_dioxide: 6, total_sulfur_dioxide: 38, density: 0.9992, pH: 3.55, sulphates: 0.41, alcohol: 8.9 },
+      { fixed_acidity: 11.8, volatile_acidity: 0.31, citric_acid: 0.63, residual_sugar: 2.0, chlorides: 0.051, free_sulfur_dioxide: 22, total_sulfur_dioxide: 74, density: 0.9964, pH: 3.11, sulphates: 1.05, alcohol: 13.0 },
+      { fixed_acidity: 8.2, volatile_acidity: 0.55, citric_acid: 0.35, residual_sugar: 4.8, chlorides: 0.072, free_sulfur_dioxide: 17, total_sulfur_dioxide: 58, density: 0.9971, pH: 3.29, sulphates: 0.70, alcohol: 10.4 }
+    ],
+    sub_preview: [
+      { quality: 6 },
+      { quality: 6 },
+      { quality: 5 },
+      { quality: 7 },
+      { quality: 6 }
+    ]
+  },
+
+  'AI-013': {
+    image: '/images/ai-013.svg',
+    tagline: 'Hồi quy dự đoán giá bất động sản từ đặc trưng đa biến có tương tác phi tuyến và nhiễu lớn, chấm điểm bằng R² Score.',
+    files: [
+      { name: 'train.csv', rows: 900, cols: 10, size: '62 KB', desc: '900 bất động sản kèm 9 đặc trưng và giá bán (price).' },
+      { name: 'X_test.csv', rows: 300, cols: 9, size: '19 KB', desc: '300 bất động sản kiểm thử cần dự báo giá.' },
+      { name: 'sample_submission.csv', rows: 300, cols: 1, size: '3 KB', desc: 'File mẫu định dạng nộp bài với cột price.' }
+    ],
+    column_types: {
+      area_m2: 'float64',
+      n_rooms: 'int64',
+      n_bathrooms: 'int64',
+      age_years: 'int64',
+      dist_center_km: 'float64',
+      crime_index: 'float64',
+      school_rating: 'float64',
+      has_garage: 'int64',
+      floor_level: 'int64',
+      price: 'float64'
+    },
+    target_column: 'price',
+    dictionary: [
+      { col: 'area_m2', type: 'float64', desc: 'Diện tích sử dụng (m²)', sample: '85.5, 142.0, 47.3...' },
+      { col: 'n_rooms', type: 'int64', desc: 'Số phòng ngủ', sample: '2, 4, 1, 6...' },
+      { col: 'n_bathrooms', type: 'int64', desc: 'Số phòng tắm', sample: '1, 2, 3...' },
+      { col: 'age_years', type: 'int64', desc: 'Tuổi của căn nhà (năm)', sample: '5, 22, 60...' },
+      { col: 'dist_center_km', type: 'float64', desc: 'Khoảng cách tới trung tâm (km)', sample: '3.2, 12.7, 25.4...' },
+      { col: 'crime_index', type: 'float64', desc: 'Chỉ số tội phạm khu vực (0–100)', sample: '18.5, 62.0, 41.3...' },
+      { col: 'school_rating', type: 'float64', desc: 'Xếp hạng trường học lân cận (1–10)', sample: '7.5, 4.0, 9.2...' },
+      { col: 'has_garage', type: 'int64 (0 / 1)', desc: 'Có nhà để xe hay không (1: Có, 0: Không)', sample: '1, 0' },
+      { col: 'floor_level', type: 'int64', desc: 'Tầng của căn hộ (0 = trệt)', sample: '0, 5, 18...' },
+      { col: 'price (Target)', type: 'float64 (USD)', desc: 'Giá bán bất động sản', sample: '285000, 512400...' }
+    ],
+    train_preview: [
+      { area_m2: 85.5, n_rooms: 2, n_bathrooms: 1, age_years: 5, dist_center_km: 3.2, crime_index: 18.5, school_rating: 7.5, has_garage: 1, floor_level: 4, price: 342800 },
+      { area_m2: 142.0, n_rooms: 4, n_bathrooms: 2, age_years: 22, dist_center_km: 12.7, crime_index: 41.3, school_rating: 6.0, has_garage: 1, floor_level: 0, price: 468500 },
+      { area_m2: 47.3, n_rooms: 1, n_bathrooms: 1, age_years: 60, dist_center_km: 25.4, crime_index: 62.0, school_rating: 4.0, has_garage: 0, floor_level: 12, price: 158900 },
+      { area_m2: 210.8, n_rooms: 6, n_bathrooms: 3, age_years: 8, dist_center_km: 5.6, crime_index: 22.1, school_rating: 9.2, has_garage: 1, floor_level: 2, price: 812400 },
+      { area_m2: 98.2, n_rooms: 3, n_bathrooms: 2, age_years: 35, dist_center_km: 18.0, crime_index: 55.7, school_rating: 5.5, has_garage: 0, floor_level: 7, price: 274600 }
+    ],
+    test_preview: [
+      { area_m2: 120.4, n_rooms: 3, n_bathrooms: 2, age_years: 15, dist_center_km: 8.3, crime_index: 30.2, school_rating: 7.0, has_garage: 1, floor_level: 3 },
+      { area_m2: 62.0, n_rooms: 2, n_bathrooms: 1, age_years: 48, dist_center_km: 22.1, crime_index: 58.4, school_rating: 4.5, has_garage: 0, floor_level: 9 },
+      { area_m2: 175.6, n_rooms: 5, n_bathrooms: 3, age_years: 3, dist_center_km: 4.1, crime_index: 15.0, school_rating: 8.8, has_garage: 1, floor_level: 1 },
+      { area_m2: 88.9, n_rooms: 2, n_bathrooms: 1, age_years: 28, dist_center_km: 14.6, crime_index: 44.9, school_rating: 6.2, has_garage: 1, floor_level: 6 },
+      { area_m2: 245.0, n_rooms: 7, n_bathrooms: 4, age_years: 12, dist_center_km: 6.9, crime_index: 20.5, school_rating: 9.5, has_garage: 1, floor_level: 0 }
+    ],
+    sub_preview: [
+      { price: 415000 },
+      { price: 195000 },
+      { price: 688000 },
+      { price: 312000 },
+      { price: 905000 }
+    ]
+  },
+
+  'AI-014': {
+    image: '/images/ai-014.svg',
+    tagline: 'Phân loại tín hiệu bằng xác suất — nộp xác suất lớp dương và được chấm bằng Log Loss (yêu cầu hiệu chỉnh xác suất tốt).',
+    files: [
+      { name: 'train.csv', rows: 825, cols: 9, size: '58 KB', desc: '825 mẫu tín hiệu với 8 đặc trưng ẩn danh và nhãn nhị phân (label).' },
+      { name: 'X_test.csv', rows: 275, cols: 8, size: '18 KB', desc: '275 mẫu kiểm thử cần dự đoán xác suất lớp dương.' },
+      { name: 'sample_submission.csv', rows: 275, cols: 1, size: '2 KB', desc: 'File mẫu nộp xác suất (0–1) tại cột label.' }
+    ],
+    column_types: {
+      f1: 'float64', f2: 'float64', f3: 'float64', f4: 'float64',
+      f5: 'float64', f6: 'float64', f7: 'float64', f8: 'float64',
+      label: 'int64'
+    },
+    target_column: 'label',
+    dictionary: [
+      { col: 'f1', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #1 (chuẩn hoá)', sample: '0.42, -1.13, 0.87...' },
+      { col: 'f2', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #2', sample: '-0.55, 1.02, 0.31...' },
+      { col: 'f3', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #3', sample: '0.70, -0.28, 1.44...' },
+      { col: 'f4', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #4', sample: '-1.20, 0.05, 0.63...' },
+      { col: 'f5', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #5', sample: '0.33, -0.91, 1.10...' },
+      { col: 'f6', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #6', sample: '0.88, 0.12, -0.47...' },
+      { col: 'f7', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #7', sample: '-0.19, 1.35, 0.06...' },
+      { col: 'f8', type: 'float64', desc: 'Đặc trưng tín hiệu ẩn danh #8', sample: '0.51, -0.73, 0.24...' },
+      { col: 'label (Target)', type: 'int64 (0 / 1)', desc: 'Nhãn lớp thật; bài yêu cầu NỘP XÁC SUẤT lớp 1 (0–1)', sample: '0, 1' }
+    ],
+    train_preview: [
+      { f1: 0.42, f2: -0.55, f3: 0.70, f4: -1.20, f5: 0.33, f6: 0.88, f7: -0.19, f8: 0.51, label: 1 },
+      { f1: -1.13, f2: 1.02, f3: -0.28, f4: 0.05, f5: -0.91, f6: 0.12, f7: 1.35, f8: -0.73, label: 0 },
+      { f1: 0.87, f2: 0.31, f3: 1.44, f4: 0.63, f5: 1.10, f6: -0.47, f7: 0.06, f8: 0.24, label: 1 },
+      { f1: -0.34, f2: 0.77, f3: -0.62, f4: -0.15, f5: 0.48, f6: 0.29, f7: -0.88, f8: 1.01, label: 0 },
+      { f1: 1.05, f2: -1.28, f3: 0.53, f4: 0.92, f5: -0.20, f6: 0.66, f7: 0.41, f8: -0.35, label: 1 }
+    ],
+    test_preview: [
+      { f1: 0.18, f2: -0.42, f3: 0.95, f4: -0.77, f5: 0.61, f6: 0.34, f7: -0.05, f8: 0.29 },
+      { f1: -0.88, f2: 0.66, f3: -0.51, f4: 0.22, f5: -0.73, f6: 0.08, f7: 1.12, f8: -0.44 },
+      { f1: 0.72, f2: 0.14, f3: 1.20, f4: 0.48, f5: 0.90, f6: -0.31, f7: 0.19, f8: 0.15 },
+      { f1: -0.21, f2: 0.53, f3: -0.39, f4: -0.09, f5: 0.36, f6: 0.44, f7: -0.62, f8: 0.83 },
+      { f1: 0.94, f2: -1.01, f3: 0.47, f4: 0.71, f5: -0.14, f6: 0.58, f7: 0.30, f8: -0.27 }
+    ],
+    sub_preview: [
+      { label: 0.62 },
+      { label: 0.18 },
+      { label: 0.81 },
+      { label: 0.34 },
+      { label: 0.73 }
+    ]
+  },
+
+  'AI-015': {
+    image: '/images/ai-015.svg',
+    tagline: 'Phát hiện giao dịch gian lận trên dữ liệu MẤT CÂN BẰNG nặng (~4% dương) — chấm điểm bằng AUC-ROC, nộp điểm rủi ro (score).',
+    files: [
+      { name: 'train.csv', rows: 1500, cols: 8, size: '96 KB', desc: '1500 giao dịch kèm 7 đặc trưng hành vi và nhãn gian lận (is_fraud, ~4% dương).' },
+      { name: 'X_test.csv', rows: 500, cols: 7, size: '28 KB', desc: '500 giao dịch kiểm thử cần dự đoán điểm rủi ro gian lận.' },
+      { name: 'sample_submission.csv', rows: 500, cols: 1, size: '4 KB', desc: 'File mẫu nộp điểm rủi ro (0–1) tại cột is_fraud.' }
+    ],
+    column_types: {
+      amount: 'float64',
+      hour: 'int64',
+      n_tx_1h: 'int64',
+      avg_amount_30d: 'float64',
+      device_risk: 'float64',
+      country_risk: 'float64',
+      acct_age_days: 'int64',
+      is_fraud: 'int64'
+    },
+    target_column: 'is_fraud',
+    dictionary: [
+      { col: 'amount', type: 'float64 (USD)', desc: 'Số tiền giao dịch hiện tại', sample: '42.50, 1980.00, 15.99...' },
+      { col: 'hour', type: 'int64 (0–23)', desc: 'Giờ trong ngày phát sinh giao dịch', sample: '2, 14, 23...' },
+      { col: 'n_tx_1h', type: 'int64', desc: 'Số giao dịch của tài khoản trong 1 giờ gần nhất', sample: '0, 5, 22...' },
+      { col: 'avg_amount_30d', type: 'float64', desc: 'Số tiền giao dịch trung bình 30 ngày qua', sample: '85.20, 410.75...' },
+      { col: 'device_risk', type: 'float64 (0–1)', desc: 'Điểm rủi ro thiết bị (fingerprint)', sample: '0.12, 0.88, 0.45...' },
+      { col: 'country_risk', type: 'float64 (0–1)', desc: 'Điểm rủi ro quốc gia của giao dịch', sample: '0.05, 0.73, 0.30...' },
+      { col: 'acct_age_days', type: 'int64', desc: 'Tuổi tài khoản (số ngày kể từ khi mở)', sample: '15, 640, 2800...' },
+      { col: 'is_fraud (Target)', type: 'int64 (0 / 1)', desc: 'Nhãn gian lận (1: Gian lận, 0: Hợp lệ) — lớp dương RẤT hiếm (~4%)', sample: '0, 1' }
+    ],
+    train_preview: [
+      { amount: 42.50, hour: 14, n_tx_1h: 3, avg_amount_30d: 85.20, device_risk: 0.12, country_risk: 0.05, acct_age_days: 640, is_fraud: 0 },
+      { amount: 1980.00, hour: 2, n_tx_1h: 22, avg_amount_30d: 120.50, device_risk: 0.88, country_risk: 0.73, acct_age_days: 15, is_fraud: 1 },
+      { amount: 15.99, hour: 19, n_tx_1h: 1, avg_amount_30d: 410.75, device_risk: 0.20, country_risk: 0.10, acct_age_days: 2800, is_fraud: 0 },
+      { amount: 305.00, hour: 11, n_tx_1h: 5, avg_amount_30d: 260.30, device_risk: 0.45, country_risk: 0.30, acct_age_days: 1200, is_fraud: 0 },
+      { amount: 4200.00, hour: 3, n_tx_1h: 18, avg_amount_30d: 95.00, device_risk: 0.92, country_risk: 0.81, acct_age_days: 8, is_fraud: 1 }
+    ],
+    test_preview: [
+      { amount: 88.00, hour: 16, n_tx_1h: 2, avg_amount_30d: 140.00, device_risk: 0.18, country_risk: 0.12, acct_age_days: 950 },
+      { amount: 2650.00, hour: 4, n_tx_1h: 25, avg_amount_30d: 110.00, device_risk: 0.85, country_risk: 0.68, acct_age_days: 22 },
+      { amount: 23.40, hour: 20, n_tx_1h: 1, avg_amount_30d: 320.00, device_risk: 0.15, country_risk: 0.08, acct_age_days: 1800 },
+      { amount: 512.00, hour: 9, n_tx_1h: 6, avg_amount_30d: 480.00, device_risk: 0.50, country_risk: 0.35, acct_age_days: 700 },
+      { amount: 3890.00, hour: 1, n_tx_1h: 20, avg_amount_30d: 75.00, device_risk: 0.95, country_risk: 0.90, acct_age_days: 5 }
+    ],
+    sub_preview: [
+      { is_fraud: 0.03 },
+      { is_fraud: 0.92 },
+      { is_fraud: 0.01 },
+      { is_fraud: 0.15 },
+      { is_fraud: 0.97 }
+    ]
+  },
+
+  'AI-016': {
+    image: '/images/ai-016.svg',
+    tagline: 'Dự báo doanh số bán hàng theo ngày với yếu tố mùa vụ, xu hướng, khuyến mãi và ngày lễ — chấm điểm bằng SMAPE.',
+    files: [
+      { name: 'train.csv', rows: 750, cols: 8, size: '46 KB', desc: '750 ngày dữ liệu kèm đặc trưng thời gian/khuyến mãi và doanh số (sales).' },
+      { name: 'X_test.csv', rows: 250, cols: 7, size: '14 KB', desc: '250 ngày kiểm thử cần dự báo doanh số.' },
+      { name: 'sample_submission.csv', rows: 250, cols: 1, size: '2 KB', desc: 'File mẫu định dạng nộp bài với cột sales.' }
+    ],
+    column_types: {
+      day_index: 'int64',
+      day_of_week: 'int64',
+      month: 'int64',
+      promo: 'int64',
+      holiday: 'int64',
+      temperature: 'float64',
+      prev_sales: 'float64',
+      sales: 'float64'
+    },
+    target_column: 'sales',
+    dictionary: [
+      { col: 'day_index', type: 'int64', desc: 'Chỉ số ngày liên tiếp (0, 1, 2, ...) — phản ánh xu hướng dài hạn', sample: '0, 1, 2, 365...' },
+      { col: 'day_of_week', type: 'int64 (0–6)', desc: 'Thứ trong tuần (0 = đầu tuần, 5/6 = cuối tuần)', sample: '0, 3, 5, 6...' },
+      { col: 'month', type: 'int64 (1–12)', desc: 'Tháng trong năm — nắm bắt tính mùa vụ', sample: '1, 6, 12...' },
+      { col: 'promo', type: 'int64 (0 / 1)', desc: 'Có chương trình khuyến mãi trong ngày hay không', sample: '0, 1' },
+      { col: 'holiday', type: 'int64 (0 / 1)', desc: 'Ngày lễ / nghỉ hay không', sample: '0, 1' },
+      { col: 'temperature', type: 'float64 (°C)', desc: 'Nhiệt độ trung bình ngày', sample: '18.5, 27.3, 31.0...' },
+      { col: 'prev_sales', type: 'float64', desc: 'Doanh số của ngày liền trước (lag-1)', sample: '520.0, 634.5...' },
+      { col: 'sales (Target)', type: 'float64', desc: 'Doanh số bán hàng trong ngày cần dự báo', sample: '512.4, 688.0...' }
+    ],
+    train_preview: [
+      { day_index: 0, day_of_week: 0, month: 1, promo: 0, holiday: 0, temperature: 18.5, prev_sales: 500.0, sales: 512.4 },
+      { day_index: 1, day_of_week: 1, month: 1, promo: 1, holiday: 0, temperature: 19.2, prev_sales: 512.4, sales: 698.7 },
+      { day_index: 2, day_of_week: 2, month: 1, promo: 0, holiday: 0, temperature: 17.8, prev_sales: 698.7, sales: 534.1 },
+      { day_index: 5, day_of_week: 5, month: 1, promo: 0, holiday: 0, temperature: 20.1, prev_sales: 540.0, sales: 622.8 },
+      { day_index: 6, day_of_week: 6, month: 1, promo: 1, holiday: 1, temperature: 21.4, prev_sales: 622.8, sales: 845.3 }
+    ],
+    test_preview: [
+      { day_index: 750, day_of_week: 2, month: 1, promo: 0, holiday: 0, temperature: 22.0, prev_sales: 710.5 },
+      { day_index: 751, day_of_week: 3, month: 1, promo: 1, holiday: 0, temperature: 23.5, prev_sales: 725.0 },
+      { day_index: 752, day_of_week: 4, month: 1, promo: 0, holiday: 0, temperature: 21.8, prev_sales: 690.2 },
+      { day_index: 753, day_of_week: 5, month: 1, promo: 0, holiday: 0, temperature: 24.1, prev_sales: 760.4 },
+      { day_index: 754, day_of_week: 6, month: 1, promo: 1, holiday: 1, temperature: 25.0, prev_sales: 812.9 }
+    ],
+    sub_preview: [
+      { sales: 715.0 },
+      { sales: 890.5 },
+      { sales: 702.3 },
+      { sales: 805.6 },
+      { sales: 968.2 }
+    ]
   }
 };

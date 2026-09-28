@@ -475,6 +475,62 @@ def balanced_accuracy(preds: List[str], truth: List[str]) -> float:
     return recall_macro(preds, truth)
 
 
+def smape(preds: List[str], truth: List[str]) -> float:
+    """Symmetric Mean Absolute Percentage Error (%) — chuẩn cho dự báo chuỗi thời gian.
+    Đối xứng, chặn trong khoảng [0, 200], ổn định hơn MAPE khi giá trị thật gần 0."""
+    try:
+        p = [float(x) for x in preds]
+        t = [float(x) for x in truth]
+    except (ValueError, TypeError):
+        return float("inf")
+    if not p or len(p) != len(t):
+        return float("inf")
+    eps = 1e-8
+    total = 0.0
+    for pi, ti in zip(p, t):
+        denom = (abs(ti) + abs(pi)) / 2.0
+        total += abs(pi - ti) / (denom if denom > eps else eps)
+    return float((total / len(p)) * 100.0)
+
+
+def quadratic_weighted_kappa(preds: List[str], truth: List[str]) -> float:
+    """Quadratic Weighted Kappa (QWK) — chuẩn Kaggle cho bài toán phân loại thứ bậc (ordinal).
+    Phạt nặng các dự đoán sai lệch xa nhãn thật. Giá trị trong [-1, 1], càng cao càng tốt."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    try:
+        p = [int(round(float(x))) for x in preds]
+        t = [int(round(float(x))) for x in truth]
+    except (ValueError, TypeError):
+        return 0.0
+
+    labels = sorted(set(p) | set(t))
+    if len(labels) < 2:
+        return 1.0 if p == t else 0.0
+    idx = {lab: i for i, lab in enumerate(labels)}
+    k = len(labels)
+    n = len(t)
+
+    # Ma trận nhầm lẫn quan sát O
+    O = [[0.0] * k for _ in range(k)]
+    for pi, ti in zip(p, t):
+        O[idx[ti]][idx[pi]] += 1.0
+
+    # Trọng số bậc hai W
+    W = [[((i - j) ** 2) / ((k - 1) ** 2) for j in range(k)] for i in range(k)]
+
+    # Ma trận kỳ vọng E từ phân phối biên
+    row_marg = [sum(O[i]) for i in range(k)]
+    col_marg = [sum(O[i][j] for i in range(k)) for j in range(k)]
+    E = [[(row_marg[i] * col_marg[j]) / n for j in range(k)] for i in range(k)]
+
+    num = sum(W[i][j] * O[i][j] for i in range(k) for j in range(k))
+    den = sum(W[i][j] * E[i][j] for i in range(k) for j in range(k))
+    if den == 0.0:
+        return 1.0
+    return float(1.0 - num / den)
+
+
 def bleu_1(preds: List[str], truth: List[str]) -> float:
     """Unigram BLEU score cho bài toán dịch máy và sinh văn bản tự nhiên (NLP)."""
     if not preds or len(preds) != len(truth):
@@ -542,6 +598,11 @@ METRICS: Dict[str, Tuple[Any, bool, Any]] = {
     "r2_score":            (r2_score,            True,  1.0),
     "rmsle":               (rmsle,               False, None),
     "mape":                (mape,                False, None),
+    "smape":               (smape,               False, None),
+
+    # ── Ordinal Classification ──
+    "quadratic_weighted_kappa": (quadratic_weighted_kappa, True, 1.0),
+    "qwk":                 (quadratic_weighted_kappa, True, 1.0),
 
     # ── NLP & Text ──
     "bleu":                (bleu_1,              True,  1.0),

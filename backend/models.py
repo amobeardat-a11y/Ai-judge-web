@@ -66,14 +66,14 @@ class Submission(Base):
     user_id     = Column(Integer, ForeignKey("users.id"), nullable=False)
     problem_id  = Column(Integer, ForeignKey("problems.id"), nullable=False)
     contest_id  = Column(Integer, ForeignKey("contests.id"), nullable=True)
-    file_path   = Column(String(512), default="")     # stored submission file
-    description = Column(String(255), default="")
+    file_path   = Column(String(512), default="", server_default="")     # stored submission file
+    description = Column(String(255), default="", server_default="")
     # Scores
     public_score  = Column(Float, nullable=True)     # scored on 30% public
     private_score = Column(Float, nullable=True)     # scored on 70% private (revealed after contest)
     # Status: pending / scoring / ac / partial / wa / error
-    status      = Column(String(20), default="pending")
-    error_msg   = Column(Text, default="")
+    status      = Column(String(20), default="pending", server_default="pending")
+    error_msg   = Column(Text, default="", server_default="")
     created_at  = Column(DateTime, default=datetime.utcnow)
 
     user    = relationship("User", back_populates="submissions")

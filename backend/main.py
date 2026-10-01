@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, RedirectResponse
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 from sqlalchemy import create_engine, func, and_, text, case
 from sqlalchemy.orm import Session, sessionmaker, joinedload
 
@@ -209,6 +209,13 @@ async def lifespan(app: FastAPI):
                 conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_prob_user_score ON submissions (problem_id, user_id, public_score)"))
                 conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_user ON submissions (user_id)"))
                 conn.commit()
+
+            # Vá dữ liệu cũ: ép các cột text của submissions về default thay vì NULL
+            conn.execute(text("UPDATE submissions SET description = '' WHERE description IS NULL"))
+            conn.execute(text("UPDATE submissions SET status = 'pending' WHERE status IS NULL"))
+            conn.execute(text("UPDATE submissions SET error_msg = '' WHERE error_msg IS NULL"))
+            conn.execute(text("UPDATE submissions SET file_path = '' WHERE file_path IS NULL"))
+            conn.commit()
     except Exception as e:
         print("[!] Note on DB migration:", e)
 
@@ -351,6 +358,17 @@ class SubmissionOut(BaseModel):
     created_at: datetime
     can_download: Optional[bool] = False
     model_config = ConfigDict(from_attributes=True)
+
+    # DB prod có thể chứa NULL ở các cột text → ép về default để không vỡ validation
+    @field_validator("description", mode="before")
+    @classmethod
+    def _desc_default(cls, v):
+        return v if v is not None else ""
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _status_default(cls, v):
+        return v if v is not None else "pending"
 
 class LeaderboardEntry(BaseModel):
     rank: int
@@ -1090,7 +1108,7 @@ async def submit(
         user_id=user.id,
         problem_id=problem.id,
         contest_id=contest.id if contest else None,
-        description=description,
+        description=(description or "").strip()[:255],
         status="scoring"
     )
     db.add(submission); db.commit(); db.refresh(submission)

@@ -978,6 +978,29 @@ export default function ProblemPage() {
 
   const meta = PROBLEM_METADATA[code] || PROBLEM_METADATA['AI-001'];
 
+  // Kiểm tra file hợp lệ: đúng đuôi .csv/.txt, không rỗng, không quá lớn
+  const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB (khớp giới hạn backend)
+  const validateFile = (f) => {
+    if (!f) return 'Vui lòng chọn file.';
+    const name = (f.name || '').toLowerCase().trim();
+    if (!name.endsWith('.csv') && !name.endsWith('.txt')) {
+      return 'File không hợp lệ! Chỉ chấp nhận định dạng .csv hoặc .txt.';
+    }
+    if (f.size === 0) return 'File rỗng! Vui lòng chọn file có nội dung.';
+    if (f.size > MAX_FILE_SIZE) {
+      return `File quá lớn (${(f.size / 1024 / 1024).toFixed(1)}MB). Giới hạn tối đa 10MB.`;
+    }
+    return '';
+  };
+
+  const pickFile = (f) => {
+    const err = validateFile(f);
+    if (err) { setError(err); setFile(null); return; }
+    setError('');
+    setFile(f);
+  };
+
+
   useEffect(() => {
     API.getProblem(code, contestId).then(setProblem).catch(() => {
       setProblem(null);
@@ -1007,8 +1030,14 @@ export default function ProblemPage() {
       const fd = new FormData();
       if (desc) fd.append('description', desc);
       if (contestId) fd.append('contest_id', contestId);
-      if (submitMode === 'file' && file) fd.append('file', file);
-      else fd.append('text', text);
+      if (submitMode === 'file') {
+        const fileErr = validateFile(file);
+        if (fileErr) { setError(fileErr); setSubmitting(false); return; }
+        fd.append('file', file);
+      } else {
+        if (!text.trim()) { setError('Nội dung dự đoán đang trống.'); setSubmitting(false); return; }
+        fd.append('text', text);
+      }
       const res = await API.submitProblem(code, fd, token);
       setResult(res);
       setCooldown(10); // Khởi động 10s cooldown
@@ -1319,7 +1348,7 @@ export default function ProblemPage() {
                               color: file ? '#00cc66' : 'var(--text-muted)',
                             }}
                             onDragOver={e => e.preventDefault()}
-                            onDrop={e => { e.preventDefault(); setFile(e.dataTransfer.files[0]); }}
+                            onDrop={e => { e.preventDefault(); pickFile(e.dataTransfer.files[0]); }}
                           >
                             {file ? (
                               <div>
@@ -1333,7 +1362,7 @@ export default function ProblemPage() {
                               </div>
                             )}
                           </div>
-                          <input ref={fileRef} type="file" accept=".csv,.txt" style={{ display: 'none' }} onChange={e => setFile(e.target.files[0])} />
+                          <input ref={fileRef} type="file" accept=".csv,.txt" style={{ display: 'none' }} onChange={e => pickFile(e.target.files[0])} />
                         </div>
                       ) : (
                         <div style={{ marginBottom: 14 }}>

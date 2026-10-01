@@ -28,7 +28,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse, RedirectResponse
-from pydantic import BaseModel, EmailStr, ConfigDict
+from pydantic import BaseModel, EmailStr, ConfigDict, field_validator
 from sqlalchemy import create_engine, func, and_, text, case
 from sqlalchemy.orm import Session, sessionmaker, joinedload
 
@@ -351,6 +351,17 @@ class SubmissionOut(BaseModel):
     created_at: datetime
     can_download: Optional[bool] = False
     model_config = ConfigDict(from_attributes=True)
+
+    # DB prod có thể chứa NULL ở các cột text → ép về default để không vỡ validation
+    @field_validator("description", mode="before")
+    @classmethod
+    def _desc_default(cls, v):
+        return v if v is not None else ""
+
+    @field_validator("status", mode="before")
+    @classmethod
+    def _status_default(cls, v):
+        return v if v is not None else "pending"
 
 class LeaderboardEntry(BaseModel):
     rank: int

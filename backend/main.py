@@ -209,6 +209,13 @@ async def lifespan(app: FastAPI):
                 conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_prob_user_score ON submissions (problem_id, user_id, public_score)"))
                 conn.execute(text("CREATE INDEX IF NOT EXISTS idx_submission_user ON submissions (user_id)"))
                 conn.commit()
+
+            # Vá dữ liệu cũ: ép các cột text của submissions về default thay vì NULL
+            conn.execute(text("UPDATE submissions SET description = '' WHERE description IS NULL"))
+            conn.execute(text("UPDATE submissions SET status = 'pending' WHERE status IS NULL"))
+            conn.execute(text("UPDATE submissions SET error_msg = '' WHERE error_msg IS NULL"))
+            conn.execute(text("UPDATE submissions SET file_path = '' WHERE file_path IS NULL"))
+            conn.commit()
     except Exception as e:
         print("[!] Note on DB migration:", e)
 
@@ -1101,7 +1108,7 @@ async def submit(
         user_id=user.id,
         problem_id=problem.id,
         contest_id=contest.id if contest else None,
-        description=description,
+        description=(description or "").strip()[:255],
         status="scoring"
     )
     db.add(submission); db.commit(); db.refresh(submission)

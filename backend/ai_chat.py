@@ -23,8 +23,27 @@ SYSTEM_PROMPT = """Bạn là trợ lý lập trình của AI Judge. Hãy trả l
 
 # Models listed as free-tier/free-route in the providers' official documentation.
 FREE_MODELS = {
-    "gemini": {"gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite"},
-    "groq": {"openai/gpt-oss-20b", "openai/gpt-oss-120b"},
+    "gemini": {
+        "gemini-3.8-flash",
+        "gemini-3.6-flash",
+        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-1.5-flash",
+        "gemini-1.5-flash-8b",
+    },
+    "groq": {
+        "openai/gpt-oss-20b",
+        "openai/gpt-oss-120b",
+        "llama-3.3-70b-versatile",
+        "llama-3.1-8b-instant",
+        "llama3-70b-8192",
+        "llama3-8b-8192",
+        "mixtral-8x7b-32768",
+        "gemma2-9b-it",
+    },
     "cloudflare": {"@cf/meta/llama-3.1-8b-instruct"},
 }
 

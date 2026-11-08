@@ -228,7 +228,7 @@ def providers_from_env() -> list[BaseProvider]:
     providers: dict[str, BaseProvider] = {}
 
     if key := os.getenv("GEMINI_API_KEY"):
-        providers["gemini"] = GeminiProvider(key, os.getenv("GEMINI_MODEL", "gemini-3.8-flash"), timeout)
+        providers["gemini"] = GeminiProvider(key, os.getenv("GEMINI_MODEL", "gemini-2.5-flash"), timeout)
     if key := os.getenv("GROQ_API_KEY"):
         model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
         if model not in FREE_MODELS["groq"]:

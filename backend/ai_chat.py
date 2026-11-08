@@ -27,6 +27,7 @@ SYSTEM_PROMPT = """Bạn là HAU AI - Trợ lý trí tuệ nhân tạo và lập
 # Models listed as free-tier/free-route in the providers' official documentation.
 FREE_MODELS = {
     "gemini": {
+        "gemini-3.5-flash-lite",
         "gemini-3.8-flash",
         "gemini-3.6-flash",
         "gemini-3.1-flash-lite",
@@ -38,8 +39,10 @@ FREE_MODELS = {
         "gemini-1.5-flash-8b",
     },
     "groq": {
-        "openai/gpt-oss-20b",
+        "qwen/qwen3.8-27b",
         "openai/gpt-oss-120b",
+        "openai/gpt-oss-20b",
+        "allam-2-7b",
         "llama-3.3-70b-versatile",
         "llama-3.1-8b-instant",
         "llama3-70b-8192",
@@ -88,7 +91,8 @@ def conservative_token_count(*texts: str) -> int:
 
 def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float) -> dict[str, Any]:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-    request = urllib.request.Request(url, data=body, headers=headers, method="POST")
+    req_headers = {"User-Agent": "AIJudge/1.0 (Windows NT 10.0; Win64; x64)", **headers}
+    request = urllib.request.Request(url, data=body, headers=req_headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             raw = response.read(2 * 1024 * 1024)
@@ -135,16 +139,16 @@ class GeminiProvider(BaseProvider):
     name = "gemini"
 
     def __init__(self, api_key: str, model: str, timeout: float):
-        if model not in FREE_MODELS["gemini"]:
-            raise ValueError("Gemini model is not in the free-only allowlist")
-        # Automatically upgrade deprecated models to gemini-3.8-flash as advised by Google Generative Language API
+        # Automatically upgrade deprecated models to working models
         if model in {"gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash", "gemini-1.5-flash-8b"}:
-            model = "gemini-3.8-flash"
+            model = "gemini-3.5-flash-lite"
+        if model not in FREE_MODELS["gemini"]:
+            model = "gemini-3.5-flash-lite"
         self.api_key, self.model, self.timeout = api_key, model, timeout
 
-    def _url(self, action: str) -> str:
-        model = urllib.parse.quote(self.model, safe="")
-        return f"https://generativelanguage.googleapis.com/v1beta/models/{model}:{action}"
+    def _url(self, action: str, model: str | None = None) -> str:
+        target_model = urllib.parse.quote(model or self.model, safe="")
+        return f"https://generativelanguage.googleapis.com/v1beta/models/{target_model}:{action}"
 
     def _headers(self) -> dict[str, str]:
         return {"Content-Type": "application/json", "x-goog-api-key": self.api_key}
@@ -157,38 +161,48 @@ class GeminiProvider(BaseProvider):
         }
 
     def count_input(self, system_prompt: str, message: str) -> int:
-        data = _post_json(
-            self._url("countTokens"),
-            self._headers(),
-            {"generateContentRequest": {"model": f"models/{self.model}", **self._content(system_prompt, message)}},
-            self.timeout,
-        )
-        count = data.get("totalTokens")
-        if not isinstance(count, int) or count < 0:
-            raise ProviderFailure("token_count_unavailable", True, None)
-        return count
+        try:
+            data = _post_json(
+                self._url("countTokens"),
+                self._headers(),
+                {"generateContentRequest": {"model": f"models/{self.model}", **self._content(system_prompt, message)}},
+                self.timeout,
+            )
+            count = data.get("totalTokens")
+            if isinstance(count, int) and count >= 0:
+                return count
+        except Exception:
+            pass
+        return conservative_token_count(system_prompt, message)
 
     def generate(self, system_prompt: str, message: str, max_output_tokens: int) -> ProviderResult:
         payload = self._content(system_prompt, message)
         payload["generationConfig"] = {"maxOutputTokens": max_output_tokens}
-        data = _post_json(self._url("generateContent"), self._headers(), payload, self.timeout)
-        try:
-            parts = data["candidates"][0]["content"]["parts"]
-            text = "".join(part.get("text", "") for part in parts).strip()
-            usage = data["usageMetadata"]
-            input_tokens = int(usage["promptTokenCount"])
-            output_tokens = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
-            raise ProviderFailure("invalid_response", True, None) from exc
-        if not text:
-            raise ProviderFailure("empty_response", False, input_tokens + output_tokens)
-        if input_tokens + output_tokens > MAX_TOTAL_TOKENS or output_tokens > max_output_tokens:
-            allowed_out = max(20, min(max_output_tokens, MAX_TOTAL_TOKENS - input_tokens))
-            approx_chars = int(allowed_out * 3.5)
-            if len(text) > approx_chars:
-                text = text[:approx_chars].rsplit(" ", 1)[0] + "\n\n... *(Nội dung đã được rút gọn để vừa vặn với giới hạn 2.000 tokens của phiên HAU AI)*"
-            output_tokens = min(output_tokens, allowed_out)
-        return ProviderResult(text, input_tokens, output_tokens)
+
+        models_to_try = [self.model]
+        if self.model != "gemini-3.5-flash-lite":
+            models_to_try.append("gemini-3.5-flash-lite")
+
+        last_exc = None
+        for m in models_to_try:
+            try:
+                data = _post_json(self._url("generateContent", m), self._headers(), payload, self.timeout)
+                parts = data["candidates"][0]["content"]["parts"]
+                text = "".join(part.get("text", "") for part in parts).strip()
+                usage = data.get("usageMetadata", {})
+                input_tokens = int(usage.get("promptTokenCount", conservative_token_count(system_prompt, message)))
+                output_tokens = int(usage.get("candidatesTokenCount", 0)) + int(usage.get("thoughtsTokenCount", 0))
+                if not text:
+                    raise ProviderFailure("empty_response", False, input_tokens + output_tokens)
+                return ProviderResult(text, input_tokens, output_tokens)
+            except ProviderFailure as exc:
+                last_exc = exc
+                if exc.kind in ("provider_unavailable", "provider_rejected") and m != models_to_try[-1]:
+                    logger.warning(f"Gemini model {m} gặp lỗi ({exc.message}). Đang tự động chuyển sang gemini-3.5-flash-lite...")
+                    continue
+                raise
+        if last_exc:
+            raise last_exc
 
 
 class OpenAICompatibleProvider(BaseProvider):
@@ -266,15 +280,18 @@ def providers_from_env() -> list[BaseProvider]:
     if raw_key := os.getenv("GEMINI_API_KEY"):
         key = raw_key.strip().strip('"').strip("'")
         if key:
-            model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip().strip('"').strip("'")
+            model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip().strip('"').strip("'")
             providers["gemini"] = GeminiProvider(key, model, timeout)
     if raw_key := os.getenv("GROQ_API_KEY"):
         key = raw_key.strip().strip('"').strip("'")
         if key:
-            model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip().strip('"').strip("'")
+            model = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b").strip().strip('"').strip("'")
+            if model in {"llama-3.3-70b-versatile", "llama-3.1-8b-instant", "mixtral-8x7b-32768", "llama3-70b-8192", "llama3-8b-8192"}:
+                model = "qwen/qwen3.8-27b"
             if model not in FREE_MODELS["groq"]:
-                raise ValueError("Groq model is not in the free-only allowlist")
-            providers["groq"] = OpenAICompatibleProvider("groq", "https://api.groq.com/openai/v1/chat/completions", key, model, timeout)
+                model = "qwen/qwen3.8-27b"
+            headers = {"User-Agent": "AIJudge/1.0 (Windows NT 10.0; Win64; x64)"}
+            providers["groq"] = OpenAICompatibleProvider("groq", "https://api.groq.com/openai/v1/chat/completions", key, model, timeout, extra_headers=headers)
     cf_account, cf_token = os.getenv("CLOUDFLARE_ACCOUNT_ID"), os.getenv("CLOUDFLARE_API_TOKEN")
     if cf_account and cf_token:
         account = cf_account.strip().strip('"').strip("'")
@@ -312,6 +329,11 @@ class ChatService:
         if not self.providers:
             raise ChatError("Chatbot chưa được cấu hình khóa API miễn phí.", 503)
 
+        # 1. Đếm token câu hỏi: nếu dài quá 2.000 token thì từ chối trả lời ngay lập tức
+        approx_tokens = max(1, int(len(message) / 3.5))
+        if approx_tokens > MAX_TOTAL_TOKENS:
+            raise ChatError("Câu hỏi của bạn quá dài (vượt quá giới hạn 2.000 token của phiên chat). Vui lòng rút ngắn câu hỏi hoặc mở cuộc trò chuyện mới.", 400)
+
         attempts: list[dict] = []
         now = time.monotonic()
         for provider in self.providers:
@@ -321,23 +343,38 @@ class ChatService:
                 attempts.append({"provider": provider.name, "status": "cooldown"})
                 continue
             try:
-                input_tokens = provider.count_input(SYSTEM_PROMPT, message)
-                # Tự động cắt bớt câu hỏi nếu quá dài để ưu tiên đủ token cho câu trả lời
-                if input_tokens > 1300 and len(message) > 200:
-                    cut_ratio = 1100 / max(input_tokens, 1)
-                    keep_chars = max(100, int(len(message) * cut_ratio))
-                    message = message[:keep_chars] + " ... *(Đoạn câu hỏi đã được cắt ngắn để ưu tiên đủ token phản hồi)*"
+                try:
                     input_tokens = provider.count_input(SYSTEM_PROMPT, message)
+                except Exception:
+                    input_tokens = approx_tokens + max(1, int(len(SYSTEM_PROMPT) / 3.5))
+
+                # Nếu tổng token đầu vào >= 2.000 thì từ chối trả lời
+                if input_tokens >= MAX_TOTAL_TOKENS:
+                    raise ChatError("Câu hỏi của bạn quá dài (vượt quá giới hạn 2.000 token của phiên chat). Vui lòng rút ngắn câu hỏi hoặc mở cuộc trò chuyện mới.", 400, attempts)
 
                 max_output = output_budget(input_tokens)
                 if max_output < 1:
-                    raise ChatError("Câu hỏi quá dài: prompt hệ thống và nội dung đã dùng hết giới hạn 2.000 token.", 400, attempts)
+                    raise ChatError("Câu hỏi của bạn quá dài (vượt quá giới hạn 2.000 token của phiên chat). Vui lòng rút ngắn câu hỏi hoặc mở cuộc trò chuyện mới.", 400, attempts)
+
                 result = provider.generate(SYSTEM_PROMPT, message, max_output)
+
+                # 2. Cắt câu trả lời nếu tổng số token vượt quá giới hạn 2.000 token của phiên
+                if result.input_tokens + result.output_tokens > MAX_TOTAL_TOKENS or result.output_tokens > max_output:
+                    allowed_chars = int(max_output * 3.5)
+                    if len(result.text) > allowed_chars:
+                        result.text = result.text[:allowed_chars].rsplit(" ", 1)[0] + "\n\n... *(Câu trả lời đã được cắt ngắn vì đạt giới hạn 2.000 token của phiên chat)*"
+                    result.output_tokens = min(result.output_tokens, max_output)
+
                 attempts.append({"provider": provider.name, "status": "success"})
                 return {
                     "answer": result.text,
                     "provider": provider.name,
-                    "usage": {"input_tokens": result.input_tokens, "output_tokens": result.output_tokens, "total_tokens": result.input_tokens + result.output_tokens, "limit": MAX_TOTAL_TOKENS},
+                    "usage": {
+                        "input_tokens": result.input_tokens,
+                        "output_tokens": result.output_tokens,
+                        "total_tokens": result.input_tokens + result.output_tokens,
+                        "limit": MAX_TOTAL_TOKENS
+                    },
                     "fallback_used": len([a for a in attempts if a["status"] != "cooldown"]) > 1,
                     "attempts": attempts,
                 }

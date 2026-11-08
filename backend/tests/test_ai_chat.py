@@ -142,3 +142,29 @@ def test_rate_limiter_sliding_window():
 
     now[0] = 71.0
     limiter.check("user")
+
+
+def test_refuses_when_question_is_over_2000_tokens():
+    provider = FakeProvider("primary")
+    service = ChatService([provider])
+
+    # 2500 tokens ~ 2500 * 3.5 = 8750 chars
+    long_question = "Đây là một câu hỏi rất dài. " * 350
+    with pytest.raises(ChatError) as caught:
+        service.ask_sync(long_question)
+
+    assert caught.value.status_code == 400
+    assert "quá dài" in str(caught.value).lower()
+    assert all(call[0] != "generate" for call in provider.calls)
+
+
+def test_cuts_answer_when_exceeding_token_limit():
+    # Input takes 1800 tokens, leaving only 200 tokens
+    long_answer = "Từ " * 600  # very long answer
+    provider = FakeProvider("primary", input_tokens=1800, result=ProviderResult(long_answer, 1800, 600))
+    service = ChatService([provider])
+
+    response = service.ask_sync("câu hỏi ngắn")
+    assert "đã được cắt ngắn" in response["answer"]
+    assert response["usage"]["output_tokens"] <= 200
+    assert response["usage"]["total_tokens"] <= MAX_TOTAL_TOKENS

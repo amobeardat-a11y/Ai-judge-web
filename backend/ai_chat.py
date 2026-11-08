@@ -137,6 +137,9 @@ class GeminiProvider(BaseProvider):
     def __init__(self, api_key: str, model: str, timeout: float):
         if model not in FREE_MODELS["gemini"]:
             raise ValueError("Gemini model is not in the free-only allowlist")
+        # Automatically upgrade deprecated models to gemini-3.8-flash as advised by Google Generative Language API
+        if model in {"gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash", "gemini-2.0-flash-lite", "gemini-1.5-flash", "gemini-1.5-flash-8b"}:
+            model = "gemini-3.8-flash"
         self.api_key, self.model, self.timeout = api_key, model, timeout
 
     def _url(self, action: str) -> str:
@@ -193,12 +196,10 @@ class OpenAICompatibleProvider(BaseProvider):
             "model": self.model,
             "messages": [{"role": "system", "content": system_prompt}, {"role": "user", "content": message}],
         }
+        payload["max_tokens"] = max_output_tokens
         if self.name == "openrouter":
-            payload["max_tokens"] = max_output_tokens
             payload["usage"] = {"include": True}
             payload["provider"] = {"data_collection": "deny"}
-        else:
-            payload["max_completion_tokens"] = max_output_tokens
         data = _post_json(self.url, headers, payload, self.timeout)
         try:
             text = data["choices"][0]["message"]["content"].strip()
@@ -247,7 +248,7 @@ def providers_from_env() -> list[BaseProvider]:
     if raw_key := os.getenv("GEMINI_API_KEY"):
         key = raw_key.strip().strip('"').strip("'")
         if key:
-            model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip().strip('"').strip("'")
+            model = os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip().strip('"').strip("'")
             providers["gemini"] = GeminiProvider(key, model, timeout)
     if raw_key := os.getenv("GROQ_API_KEY"):
         key = raw_key.strip().strip('"').strip("'")
@@ -328,7 +329,9 @@ class ChatService:
                     detail_msg = f" ({exc.message})" if exc.message else ""
                     raise ChatError(f"Nhà cung cấp AI không xác nhận mức token đã dùng; đã dừng fallback để bảo vệ giới hạn 2.000 token.{detail_msg}", 503, attempts) from exc
                 if not exc.retryable:
-                    break
+                    with self._lock:
+                        self._cooldowns[provider.name] = time.monotonic() + self.cooldown_seconds * 5
+                    continue
 
         err_details = "; ".join([f"{a['provider']}: {a.get('error') or a['status']}" for a in attempts if a.get('error')])
         msg = f"Tất cả nhà cung cấp AI hiện không khả dụng. ({err_details})" if err_details else "Tất cả nhà cung cấp AI miễn phí hiện không khả dụng. Vui lòng thử lại sau."

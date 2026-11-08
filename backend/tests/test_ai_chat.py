@@ -93,6 +93,22 @@ def test_fallback_when_failed_provider_reports_zero_usage():
     ]
 
 
+def test_fallback_when_primary_is_rejected_non_retryable():
+    primary = FakeProvider("primary", failure=ProviderFailure("provider_rejected", False, 0, "404 model not found"))
+    backup = FakeProvider("backup", input_tokens=300, result=ProviderResult("groq answer", 300, 50))
+    service = ChatService([primary, backup], cooldown_seconds=60)
+
+    response = service.ask_sync("test question")
+
+    assert response["provider"] == "backup"
+    assert response["answer"] == "groq answer"
+    assert response["fallback_used"] is True
+    assert response["attempts"] == [
+        {"provider": "primary", "status": "provider_rejected", "error": "404 model not found"},
+        {"provider": "backup", "status": "success"},
+    ]
+
+
 def test_unknown_failed_usage_stops_fallback_fail_closed():
     primary = FakeProvider("primary", failure=ProviderFailure("network_error", True, None))
     backup = FakeProvider("backup")

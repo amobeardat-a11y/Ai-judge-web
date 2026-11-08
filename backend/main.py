@@ -18,7 +18,10 @@ from typing import Optional, List, Dict, Literal
 import time
 import re
 import threading
+import logging
 from contextlib import asynccontextmanager
+
+logger = logging.getLogger("aijudge")
 
 from fastapi import (
     FastAPI, Depends, HTTPException, status,

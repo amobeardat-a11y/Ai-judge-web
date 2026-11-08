@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import os
 import socket
 import threading
@@ -16,6 +17,8 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable
+
+logger = logging.getLogger("aijudge.chat")
 
 
 MAX_TOTAL_TOKENS = 2_000
@@ -56,11 +59,12 @@ class ChatError(Exception):
 
 
 class ProviderFailure(Exception):
-    def __init__(self, kind: str, retryable: bool, usage_tokens: int | None = None):
+    def __init__(self, kind: str, retryable: bool, usage_tokens: int | None = None, message: str = ""):
         super().__init__(kind)
         self.kind = kind
         self.retryable = retryable
         self.usage_tokens = usage_tokens
+        self.message = message
 
 
 @dataclass
@@ -90,18 +94,31 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeo
             raw = response.read(2 * 1024 * 1024)
             return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
+        err_msg = ""
+        try:
+            err_raw = exc.read().decode("utf-8", errors="replace")
+            err_data = json.loads(err_raw)
+            if isinstance(err_data, dict):
+                err_msg = err_data.get("error", {}).get("message") or str(err_data.get("error")) or err_raw
+            else:
+                err_msg = err_raw
+        except Exception:
+            err_msg = f"HTTP {exc.code} {exc.reason}"
+        logger.warning(f"AI chat HTTP error {exc.code} from {url.split('?')[0]}: {err_msg}")
         # 429 is rejected before generation, so it is safe to continue fallback.
         if exc.code == 429:
-            raise ProviderFailure("rate_limited", True, 0) from exc
+            raise ProviderFailure("rate_limited", True, 0, err_msg) from exc
         if 500 <= exc.code < 600:
             # Some 5xx responses can occur after processing. Usage is unknown:
             # fail closed instead of risking the shared token limit.
-            raise ProviderFailure("provider_unavailable", True, None) from exc
-        raise ProviderFailure("provider_rejected", False, 0) from exc
+            raise ProviderFailure("provider_unavailable", True, None, err_msg) from exc
+        raise ProviderFailure("provider_rejected", False, 0, err_msg) from exc
     except (urllib.error.URLError, TimeoutError, socket.timeout) as exc:
-        raise ProviderFailure("network_error", True, None) from exc
+        logger.warning(f"AI chat network error from {url.split('?')[0]}: {exc}")
+        raise ProviderFailure("network_error", True, None, str(exc)) from exc
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise ProviderFailure("invalid_response", True, None) from exc
+        logger.warning(f"AI chat invalid response from {url.split('?')[0]}: {exc}")
+        raise ProviderFailure("invalid_response", True, None, str(exc)) from exc
 
 
 class BaseProvider:
@@ -299,17 +316,23 @@ class ChatService:
                     "attempts": attempts,
                 }
             except ProviderFailure as exc:
-                attempts.append({"provider": provider.name, "status": exc.kind})
+                attempt_info = {"provider": provider.name, "status": exc.kind}
+                if exc.message:
+                    attempt_info["error"] = exc.message
+                attempts.append(attempt_info)
                 if exc.retryable:
                     with self._lock:
                         self._cooldowns[provider.name] = time.monotonic() + self.cooldown_seconds
                 # Unknown usage means the shared 2,000-token cap cannot be proven.
                 if exc.usage_tokens is None:
-                    raise ChatError("Nhà cung cấp AI không xác nhận mức token đã dùng; đã dừng fallback để bảo vệ giới hạn 2.000 token.", 503, attempts) from exc
+                    detail_msg = f" ({exc.message})" if exc.message else ""
+                    raise ChatError(f"Nhà cung cấp AI không xác nhận mức token đã dùng; đã dừng fallback để bảo vệ giới hạn 2.000 token.{detail_msg}", 503, attempts) from exc
                 if not exc.retryable:
                     break
 
-        raise ChatError("Tất cả nhà cung cấp AI miễn phí hiện không khả dụng. Vui lòng thử lại sau.", 503, attempts)
+        err_details = "; ".join([f"{a['provider']}: {a.get('error') or a['status']}" for a in attempts if a.get('error')])
+        msg = f"Tất cả nhà cung cấp AI hiện không khả dụng. ({err_details})" if err_details else "Tất cả nhà cung cấp AI miễn phí hiện không khả dụng. Vui lòng thử lại sau."
+        raise ChatError(msg, 503, attempts)
 
 
 class SlidingWindowRateLimiter:

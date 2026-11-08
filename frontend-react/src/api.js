@@ -168,14 +168,17 @@ export const API = {
     return r.json();
   },
 
-  async chatWithAI(message, token) {
+  async chatWithAI(message, token, sessionUsedTokens = 0) {
     const r = await fetch(`${API_BASE}/api/ai/chat`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({
+        message,
+        session_used_tokens: sessionUsedTokens
+      }),
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {

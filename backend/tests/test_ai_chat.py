@@ -168,3 +168,40 @@ def test_cuts_answer_when_exceeding_token_limit():
     assert "đã được cắt ngắn" in response["answer"]
     assert response["usage"]["output_tokens"] <= 200
     assert response["usage"]["total_tokens"] <= MAX_TOTAL_TOKENS
+
+
+def test_refuses_when_session_tokens_exhausted():
+    provider = FakeProvider("primary")
+    service = ChatService([provider])
+
+    with pytest.raises(ChatError) as caught:
+        service.ask_sync("câu hỏi bất kỳ", session_tokens_used=2000)
+
+    assert caught.value.status_code == 400
+    assert "hết hạn mức 2.000 tokens" in str(caught.value).lower()
+    assert all(call[0] != "generate" for call in provider.calls)
+
+
+def test_refuses_when_question_exceeds_remaining_session_budget():
+    provider = FakeProvider("primary", input_tokens=80)
+    service = ChatService([provider])
+
+    # Session only has 50 tokens remaining
+    with pytest.raises(ChatError) as caught:
+        service.ask_sync("câu hỏi ngắn nhưng vượt quá 50 tokens", session_tokens_used=1950)
+
+    assert caught.value.status_code == 400
+    assert "vượt quá số token còn lại" in str(caught.value).lower()
+    assert all(call[0] != "generate" for call in provider.calls)
+
+
+def test_cuts_answer_when_exceeding_remaining_session_budget():
+    # Session already used 1500 tokens -> remaining budget is 500 tokens
+    long_answer = "Giải thích chi tiết " * 100
+    provider = FakeProvider("primary", input_tokens=300, result=ProviderResult(long_answer, 300, 400))
+    service = ChatService([provider])
+
+    response = service.ask_sync("câu hỏi", session_tokens_used=1500)
+    assert response["usage"]["output_tokens"] <= 200
+    assert response["usage"]["session_total_tokens"] <= MAX_TOTAL_TOKENS
+    assert response["usage"]["session_remaining_tokens"] >= 0

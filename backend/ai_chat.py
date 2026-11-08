@@ -318,21 +318,27 @@ class ChatService:
         self._cooldowns: dict[str, float] = {}
         self._lock = threading.Lock()
 
-    async def ask(self, message: str) -> dict[str, Any]:
+    async def ask(self, message: str, session_tokens_used: int = 0) -> dict[str, Any]:
         """Run blocking provider I/O outside the FastAPI event-loop thread."""
-        return await asyncio.to_thread(self.ask_sync, message)
+        return await asyncio.to_thread(self.ask_sync, message, session_tokens_used)
 
-    def ask_sync(self, message: str) -> dict[str, Any]:
+    def ask_sync(self, message: str, session_tokens_used: int = 0) -> dict[str, Any]:
         message = message.strip()
         if not message:
             raise ChatError("Câu hỏi không được để trống.", 400)
         if not self.providers:
             raise ChatError("Chatbot chưa được cấu hình khóa API miễn phí.", 503)
 
-        # 1. Đếm token câu hỏi: nếu dài quá 2.000 token thì từ chối trả lời ngay lập tức
+        # 0. Hết token thì không được cho hỏi ở phiên chat đó nữa
+        if session_tokens_used >= MAX_TOTAL_TOKENS:
+            raise ChatError("Phiên chat này đã dùng hết hạn mức 2.000 tokens. Bạn không thể hỏi tiếp trong phiên này, vui lòng bấm 'Trò chuyện mới' để bắt đầu phiên mới.", 400)
+
+        session_budget = max(0, MAX_TOTAL_TOKENS - session_tokens_used)
+
+        # 1. Đếm token câu hỏi: nếu dài quá ngân sách còn lại của phiên thì từ chối trả lời
         approx_tokens = max(1, int(len(message) / 3.5))
-        if approx_tokens > MAX_TOTAL_TOKENS:
-            raise ChatError("Câu hỏi của bạn quá dài (vượt quá giới hạn 2.000 token của phiên chat). Vui lòng rút ngắn câu hỏi hoặc mở cuộc trò chuyện mới.", 400)
+        if approx_tokens >= session_budget:
+            raise ChatError(f"Câu hỏi của bạn quá dài (cần khoảng {approx_tokens} tokens, vượt quá số token còn lại của phiên này ({session_budget} tokens)). Vui lòng mở cuộc trò chuyện mới để nhận 2.000 tokens mới.", 400)
 
         attempts: list[dict] = []
         now = time.monotonic()
@@ -348,24 +354,26 @@ class ChatService:
                 except Exception:
                     input_tokens = approx_tokens + max(1, int(len(SYSTEM_PROMPT) / 3.5))
 
-                # Nếu tổng token đầu vào >= 2.000 thì từ chối trả lời
-                if input_tokens >= MAX_TOTAL_TOKENS:
-                    raise ChatError("Câu hỏi của bạn quá dài (vượt quá giới hạn 2.000 token của phiên chat). Vui lòng rút ngắn câu hỏi hoặc mở cuộc trò chuyện mới.", 400, attempts)
+                # Nếu tổng token đầu vào >= ngân sách còn lại của phiên thì từ chối trả lời
+                if input_tokens >= session_budget:
+                    raise ChatError(f"Câu hỏi của bạn quá dài (cần khoảng {input_tokens} tokens, vượt quá số token còn lại của phiên ({session_budget} tokens)). Vui lòng mở cuộc trò chuyện mới để nhận 2.000 tokens mới.", 400, attempts)
 
-                max_output = output_budget(input_tokens)
+                max_output = min(output_budget(input_tokens), max(0, session_budget - input_tokens))
                 if max_output < 1:
-                    raise ChatError("Câu hỏi của bạn quá dài (vượt quá giới hạn 2.000 token của phiên chat). Vui lòng rút ngắn câu hỏi hoặc mở cuộc trò chuyện mới.", 400, attempts)
+                    raise ChatError("Phiên chat này không còn đủ token để trả lời. Vui lòng mở cuộc trò chuyện mới để tiếp tục.", 400, attempts)
 
                 result = provider.generate(SYSTEM_PROMPT, message, max_output)
 
-                # 2. Cắt câu trả lời nếu tổng số token vượt quá giới hạn 2.000 token của phiên
-                if result.input_tokens + result.output_tokens > MAX_TOTAL_TOKENS or result.output_tokens > max_output:
+                # 2. Cắt câu trả lời nếu tổng số token vượt quá ngân sách còn lại của phiên
+                if result.input_tokens + result.output_tokens > session_budget or result.output_tokens > max_output:
                     allowed_chars = int(max_output * 3.5)
                     if len(result.text) > allowed_chars:
                         result.text = result.text[:allowed_chars].rsplit(" ", 1)[0] + "\n\n... *(Câu trả lời đã được cắt ngắn vì đạt giới hạn 2.000 token của phiên chat)*"
                     result.output_tokens = min(result.output_tokens, max_output)
 
                 attempts.append({"provider": provider.name, "status": "success"})
+                total_used = session_tokens_used + result.input_tokens + result.output_tokens
+                remaining = max(0, MAX_TOTAL_TOKENS - total_used)
                 return {
                     "answer": result.text,
                     "provider": provider.name,
@@ -373,6 +381,8 @@ class ChatService:
                         "input_tokens": result.input_tokens,
                         "output_tokens": result.output_tokens,
                         "total_tokens": result.input_tokens + result.output_tokens,
+                        "session_total_tokens": total_used,
+                        "session_remaining_tokens": remaining,
                         "limit": MAX_TOTAL_TOKENS
                     },
                     "fallback_used": len([a for a in attempts if a["status"] != "cooldown"]) > 1,

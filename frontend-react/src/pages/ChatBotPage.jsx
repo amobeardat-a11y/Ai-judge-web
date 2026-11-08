@@ -370,7 +370,8 @@ export default function ChatBotPage() {
       }
     }
     const remaining = Math.max(0, total - used);
-    return { total, used, remaining };
+    const isExhausted = remaining <= 0;
+    return { total, used, remaining, isExhausted };
   }, [activeMessages]);
 
   // Filtered conversation list
@@ -517,6 +518,11 @@ export default function ChatBotPage() {
     const query = (customPrompt || inputQuestion).trim();
     if (!query || sending) return;
 
+    if (sessionTokenInfo.isExhausted) {
+      setErrorNotice("Phiên chat này đã dùng hết 2.000 tokens. Bạn không thể hỏi tiếp trong phiên này nữa, vui lòng bấm 'Trò chuyện mới' để bắt đầu phiên mới (+2.000 tokens).");
+      return;
+    }
+
     setSending(true);
     setErrorNotice(null);
     setInputQuestion('');
@@ -548,7 +554,7 @@ export default function ChatBotPage() {
     }));
 
     try {
-      const result = await API.chatWithAI(query, token);
+      const result = await API.chatWithAI(query, token, sessionTokenInfo.used);
       const assistantMsg = {
         id: 'msg_asst_' + Date.now(),
         role: 'assistant',
@@ -788,11 +794,15 @@ export default function ChatBotPage() {
               <div className="ptit-chat__quota">
                 <div className="ptit-chat__quota-row">
                   <span>Token phiên này:</span>
-                  <strong style={{ color: sessionTokenInfo.remaining > 800 ? '#00cc66' : sessionTokenInfo.remaining > 200 ? '#ffaa00' : '#ff4444' }}>
-                    {sessionTokenInfo.remaining.toLocaleString('vi-VN')} / 2.000 tokens
-                  </strong>
+                  {sessionTokenInfo.isExhausted ? (
+                    <strong style={{ color: '#ef4444' }}>Đã hết (0 / 2.000 tokens)</strong>
+                  ) : (
+                    <strong style={{ color: sessionTokenInfo.remaining > 800 ? '#00cc66' : sessionTokenInfo.remaining > 200 ? '#ffaa00' : '#ff4444' }}>
+                      {sessionTokenInfo.remaining.toLocaleString('vi-VN')} / 2.000 tokens
+                    </strong>
+                  )}
                 </div>
-                <small>Bấm "Trò chuyện mới" để nhận 2.000 tokens mới</small>
+                <small>{sessionTokenInfo.isExhausted ? 'Phiên đã khóa, hãy mở đoạn chat mới' : 'Bấm "Trò chuyện mới" để nhận 2.000 tokens mới'}</small>
               </div>
             </div>
 
@@ -802,7 +812,41 @@ export default function ChatBotPage() {
               ref={messagesViewportRef}
               onScroll={handleScroll}
             >
-              {sessionTokenInfo.remaining <= 150 && (
+              {sessionTokenInfo.isExhausted ? (
+                <div style={{
+                  margin: '10px 16px',
+                  padding: '12px 16px',
+                  background: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid #ef4444',
+                  borderRadius: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  fontSize: '0.84rem',
+                  color: 'var(--text-primary)'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: '1.4rem' }}>🛑</span>
+                    <div>
+                      <strong style={{ color: '#ef4444', display: 'block', fontSize: '0.92rem' }}>
+                        Phiên HAU AI đã dùng hết 2.000 tokens!
+                      </strong>
+                      <span style={{ color: 'var(--text-secondary)', fontSize: '0.82rem' }}>
+                        Bạn không thể gửi thêm câu hỏi trong phiên này. Vui lòng bấm nút bên cạnh để bắt đầu phiên mới (+2.000 tokens).
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ padding: '6px 14px', fontSize: '0.82rem', whiteSpace: 'nowrap', fontWeight: 600 }}
+                    onClick={handleNewConversation}
+                  >
+                    + Trò chuyện mới (+2.000 tokens)
+                  </button>
+                </div>
+              ) : sessionTokenInfo.remaining <= 200 && (
                 <div style={{
                   margin: '10px 16px',
                   padding: '10px 14px',
@@ -989,13 +1033,37 @@ export default function ChatBotPage() {
 
             {/* ===== Bottom Composer ===== */}
             <div className="ptit-chat__composerwrap">
-              {activeMessages.length > 0 && (
+              {sessionTokenInfo.isExhausted && (
+                <div style={{
+                  padding: '10px 14px',
+                  background: 'rgba(239, 68, 68, 0.1)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  borderRadius: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  fontSize: '0.84rem'
+                }}>
+                  <span>🚫 <strong>Phiên chat đã bị khóa:</strong> Bạn đã dùng hết hạn mức 2.000 tokens của phiên này.</span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={handleNewConversation}
+                    style={{ whiteSpace: 'nowrap', padding: '5px 12px', fontSize: '0.8rem', fontWeight: 600 }}
+                  >
+                    + Đoạn chat mới (+2.000 tokens)
+                  </button>
+                </div>
+              )}
+
+              {activeMessages.length > 0 && !sessionTokenInfo.isExhausted && (
                 <div className="ptit-chat__suggestions">
                   <button
                     type="button"
                     className="ptit-chat__suggestion-pill"
                     onClick={() => sendMessage("Giải thích chi tiết hơn về cách cài đặt và giải thuật này")}
-                    disabled={sending}
+                    disabled={sending || sessionTokenInfo.isExhausted}
                   >
                     🔍 Giải thích chi tiết hơn
                   </button>
@@ -1003,7 +1071,7 @@ export default function ChatBotPage() {
                     type="button"
                     className="ptit-chat__suggestion-pill"
                     onClick={() => sendMessage("Viết thêm các ca kiểm thử (unit tests / edge cases) cho mã trên")}
-                    disabled={sending}
+                    disabled={sending || sessionTokenInfo.isExhausted}
                   >
                     🧪 Viết unit tests & edge cases
                   </button>
@@ -1011,7 +1079,7 @@ export default function ChatBotPage() {
                     type="button"
                     className="ptit-chat__suggestion-pill"
                     onClick={() => sendMessage("Cách tối ưu độ phức tạp thời gian và bộ nhớ cho giải pháp này?")}
-                    disabled={sending}
+                    disabled={sending || sessionTokenInfo.isExhausted}
                   >
                     ⚡ Tối ưu thời gian & bộ nhớ
                   </button>
@@ -1019,7 +1087,8 @@ export default function ChatBotPage() {
               )}
 
               <form
-                className="ptit-chat__composer"
+                className={`ptit-chat__composer ${sessionTokenInfo.isExhausted ? 'ptit-chat__composer--disabled' : ''}`}
+                style={sessionTokenInfo.isExhausted ? { opacity: 0.6, cursor: 'not-allowed', background: 'rgba(239, 68, 68, 0.04)', borderColor: 'rgba(239, 68, 68, 0.3)' } : {}}
                 onSubmit={(e) => {
                   e.preventDefault();
                   sendMessage();
@@ -1035,18 +1104,19 @@ export default function ChatBotPage() {
                       sendMessage();
                     }
                   }}
-                  placeholder="Nhập câu hỏi về thuật toán, sửa code, bài thi... (Shift+Enter để xuống dòng)"
+                  placeholder={sessionTokenInfo.isExhausted ? "Phiên chat này đã hết 2.000 tokens. Bấm '+ Đoạn chat mới' ở trên để tiếp tục..." : "Nhập câu hỏi về thuật toán, sửa code, bài thi... (Shift+Enter để xuống dòng)"}
                   rows={1}
-                  disabled={sending}
+                  disabled={sending || sessionTokenInfo.isExhausted}
                   aria-label="Nhập câu hỏi cho trợ lý AI"
                 />
 
                 <button
                   type="submit"
                   className="ptit-chat__send"
-                  disabled={sending || !inputQuestion.trim()}
-                  title="Gửi câu hỏi"
+                  disabled={sending || !inputQuestion.trim() || sessionTokenInfo.isExhausted}
+                  title={sessionTokenInfo.isExhausted ? "Phiên chat đã hết token" : "Gửi câu hỏi"}
                   aria-label="Gửi câu hỏi"
+                  style={sessionTokenInfo.isExhausted ? { background: '#888888', cursor: 'not-allowed' } : {}}
                 >
                   <SendIcon size={16} />
                 </button>

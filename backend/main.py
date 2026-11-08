@@ -391,7 +391,8 @@ class TokenOut(BaseModel):
 
 class AIChatIn(BaseModel):
     message: str
-    model_config = ConfigDict(extra="forbid")
+    session_used_tokens: Optional[int] = 0
+    model_config = ConfigDict(extra="ignore")
 
 class ProblemOut(BaseModel):
     id: int
@@ -554,7 +555,7 @@ async def ai_chat(request: Request, data: AIChatIn, user: User = Depends(auth_re
     client_ip = request.client.host if request.client else "unknown"
     try:
         _ai_chat_rate_limiter.check(f"{user.id}:{client_ip}")
-        return await get_ai_chat_service().ask(data.message)
+        return await get_ai_chat_service().ask(data.message, session_tokens_used=data.session_used_tokens or 0)
     except ChatError as exc:
         logger.warning(f"AI Chat error [{exc.status_code}]: {exc} (attempts: {exc.attempts})")
         detail = {"message": str(exc), "attempts": exc.attempts}

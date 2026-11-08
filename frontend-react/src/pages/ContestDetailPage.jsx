@@ -581,7 +581,7 @@ export default function ContestDetailPage() {
 
                       {/* Overall score */}
                       <td style={{ textAlign: 'center', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.98rem', color: '#5b9bd5' }}>
-                        {formatScore(entry.overall_score, lbProblems[0]?.metric)}
+                        {(entry.overall_score * 100).toFixed(1)}%
                       </td>
 
                       {/* Submissions count */}

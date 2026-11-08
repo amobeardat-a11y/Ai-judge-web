@@ -19,6 +19,7 @@ export default function Navbar() {
     { path: '/submissions', label: 'Submissions' },
     { path: '/users', label: 'Users' },
     { path: '/contests', label: 'Contests' },
+    { path: '/chatbot', label: 'Chat Bot' },
     {
       label: 'About', path: '/about',
       children: [

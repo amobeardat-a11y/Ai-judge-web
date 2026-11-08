@@ -18,6 +18,7 @@ import UsersPage from './pages/UsersPage';
 import AboutPage from './pages/AboutPage';
 import FAQPage from './pages/FAQPage';
 import ApiGuidePage from './pages/ApiGuidePage';
+import ChatBotPage from './pages/ChatBotPage';
 
 function Footer() {
   return (
@@ -45,6 +46,7 @@ function AppLayout() {
         <Route path="/problems/:code/rank" element={<ProblemPage />} />
         <Route path="/submissions" element={<SubmissionsPage />} />
         <Route path="/contests" element={<ContestsPage />} />
+        <Route path="/chatbot" element={<ChatBotPage />} />
         <Route path="/contests/:id" element={<ContestDetailPage />} />
         <Route path="/contest/:id" element={<ContestDetailPage />} />
         <Route path="/login" element={<LoginPage />} />

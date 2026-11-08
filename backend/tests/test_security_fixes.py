@@ -1,7 +1,7 @@
 import io
 import pytest
 from fastapi.testclient import TestClient
-from main import app, _failed_login_attempts, hash_password, create_token, MAX_SUBMISSION_FILE_SIZE
+from main import app, _failed_login_attempts, _ttl_cache, hash_password, create_token, MAX_SUBMISSION_FILE_SIZE
 from models import Base, User, Problem, Submission, Contest, ContestProblem
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -122,6 +122,163 @@ def test_private_score_masked_in_submissions(test_setup):
     assert res_admin.status_code == 200
     admin_items = res_admin.json()["items"]
     assert any(it["private_score"] == 0.92 for it in admin_items)
+
+
+def test_invalid_leaderboard_type_cannot_bypass_private_score(test_setup):
+    db = test_setup["db"]
+    db.add(Submission(
+        user_id=test_setup["user"].id,
+        problem_id=test_setup["prob"].id,
+        status="high",
+        public_score=0.1,
+        private_score=0.99,
+    ))
+    db.commit()
+
+    res = client.get(f"/api/problems/{test_setup['prob'].code}/leaderboard?type=bogus")
+    assert res.status_code == 422
+    assert "0.99" not in res.text
+
+
+def test_private_contest_is_not_addressable_by_guest(test_setup):
+    db = test_setup["db"]
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    contest = Contest(
+        name="Hidden contest",
+        description="secret",
+        start_time=now - timedelta(hours=1),
+        end_time=now + timedelta(hours=1),
+        is_public=False,
+        private_revealed=False,
+    )
+    db.add(contest)
+    db.commit()
+    db.add(ContestProblem(contest_id=contest.id, problem_id=test_setup["prob"].id, order=1))
+    db.commit()
+
+    assert client.get(f"/api/contests/{contest.id}").status_code == 404
+    assert client.get(f"/api/contests/{contest.id}/leaderboard").status_code == 404
+    assert client.get(
+        f"/api/contests/{contest.id}", headers=test_setup["admin_headers"]
+    ).status_code == 200
+
+
+def test_practice_submission_does_not_leak_into_contest_leaderboard(test_setup):
+    db = test_setup["db"]
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    contest = Contest(
+        name="Isolated contest",
+        start_time=now - timedelta(hours=1),
+        end_time=now + timedelta(hours=1),
+        is_public=True,
+    )
+    db.add(contest)
+    db.commit()
+    db.add(ContestProblem(contest_id=contest.id, problem_id=test_setup["prob"].id, order=1))
+    db.add(Submission(
+        user_id=test_setup["user"].id,
+        problem_id=test_setup["prob"].id,
+        contest_id=None,
+        status="high",
+        public_score=1.0,
+        private_score=1.0,
+        created_at=now,
+    ))
+    db.commit()
+
+    res = client.get(f"/api/contests/{contest.id}/leaderboard")
+    assert res.status_code == 200
+    assert res.json()["entries"] == []
+
+
+def test_top_users_counts_distinct_solved_problems(test_setup):
+    db = test_setup["db"]
+    for _ in range(3):
+        db.add(Submission(
+            user_id=test_setup["user"].id,
+            problem_id=test_setup["prob"].id,
+            status="high",
+            public_score=1.0,
+        ))
+    db.commit()
+    _ttl_cache.clear()
+
+    res = client.get("/api/top-users")
+    row = next(item for item in res.json() if item["username"] == test_setup["user"].username)
+    assert row["submissions"] == 3
+    assert row["solved"] == 1
+
+
+def test_contest_times_are_normalized_to_utc(test_setup):
+    payload = {
+        "name": "Timezone contest",
+        "description": "UTC normalization",
+        "start_time": "2026-11-08T15:00:00+07:00",
+        "end_time": "2026-11-08T17:00:00+07:00",
+        "is_public": True,
+        "problem_codes": [],
+    }
+    created = client.post(
+        "/api/admin/contests",
+        json=payload,
+        headers=test_setup["admin_headers"],
+    )
+    assert created.status_code == 200
+
+    contest = test_setup["db"].query(Contest).filter(Contest.id == created.json()["id"]).first()
+    test_setup["db"].refresh(contest)
+    assert contest.start_time.isoformat() == "2026-11-08T08:00:00"
+    assert contest.end_time.isoformat() == "2026-11-08T10:00:00"
+
+    detail = client.get(f"/api/contests/{contest.id}").json()
+    assert detail["start_time"] == "2026-11-08T08:00:00Z"
+    assert detail["end_time"] == "2026-11-08T10:00:00Z"
+
+
+def test_lower_is_better_metric_ranks_smallest_score_first(test_setup):
+    db = test_setup["db"]
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    problem = Problem(
+        code="SMAPE-01",
+        name="SMAPE problem",
+        metric="smape",
+        ac_threshold=10.0,
+        is_public=True,
+        is_active=True,
+    )
+    contest = Contest(
+        name="Mixed metric-safe contest",
+        start_time=now - timedelta(hours=1),
+        end_time=now + timedelta(hours=1),
+        is_public=True,
+    )
+    db.add_all([problem, contest])
+    db.commit()
+    db.add(ContestProblem(contest_id=contest.id, problem_id=problem.id, order=1))
+    db.add_all([
+        Submission(
+            user_id=test_setup["user"].id,
+            problem_id=problem.id,
+            contest_id=contest.id,
+            status="high",
+            public_score=5.0,
+        ),
+        Submission(
+            user_id=test_setup["admin"].id,
+            problem_id=problem.id,
+            contest_id=contest.id,
+            status="low",
+            public_score=50.0,
+        ),
+    ])
+    db.commit()
+
+    problem_lb = client.get(f"/api/problems/{problem.code}/leaderboard").json()
+    assert [row["best_score"] for row in problem_lb["entries"]] == [5.0, 50.0]
+
+    contest_lb = client.get(f"/api/contests/{contest.id}/leaderboard").json()
+    assert contest_lb["entries"][0]["username"] == test_setup["user"].username
+    assert contest_lb["entries"][0]["overall_score"] == 1.0
 
 
 def test_upcoming_contest_data_hidden_from_guest(test_setup):

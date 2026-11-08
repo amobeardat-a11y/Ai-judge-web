@@ -1,15 +1,34 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useSearchParams } from 'react-router-dom';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import { API, timeAgo, getScoreLevel, formatScore } from '../api';
 import { useAuth } from '../AuthContext';
 import { PROBLEM_METADATA } from '../problemData';
 
-// ===== Inline Markdown Formatter =====
+// ===== KaTeX Safe Math Renderer =====
+function renderMath(mathStr, displayMode = false) {
+  try {
+    let clean = (mathStr || '').trim();
+    if (clean.includes('\\\\')) {
+      clean = clean.replace(/\\\\/g, '\\');
+    }
+    return katex.renderToString(clean, {
+      throwOnError: false,
+      displayMode: displayMode,
+    });
+  } catch (err) {
+    return `<code style="color: #ffaa00;">${mathStr}</code>`;
+  }
+}
+
+// ===== Inline Markdown & Math Formatter =====
 function formatInlineMarkdown(text) {
   if (!text) return '';
   const parts = [];
   let key = 0;
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  // Match: $inline math$, **bold**, `inline code`, [link text](link url)
+  const regex = /(\$[^$\n]+\$|\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)]+\))/g;
   let match;
   let lastIdx = 0;
 
@@ -18,7 +37,18 @@ function formatInlineMarkdown(text) {
       parts.push(text.substring(lastIdx, match.index));
     }
     const token = match[0];
-    if (token.startsWith('**') && token.endsWith('**')) {
+    if (token.startsWith('$') && token.endsWith('$') && token.length > 2) {
+      const math = token.slice(1, -1);
+      const html = renderMath(math, false);
+      parts.push(
+        <span
+          key={key++}
+          className="inline-math"
+          style={{ display: 'inline-block', margin: '0 2px', verticalAlign: 'middle' }}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+    } else if (token.startsWith('**') && token.endsWith('**')) {
       parts.push(<strong key={key++} style={{ color: 'var(--text-primary)', fontWeight: 700 }}>{token.slice(2, -2)}</strong>);
     } else if (token.startsWith('`') && token.endsWith('`')) {
       parts.push(
@@ -34,6 +64,21 @@ function formatInlineMarkdown(text) {
           {token.slice(1, -1)}
         </code>
       );
+    } else if (token.startsWith('[') && token.includes('](') && token.endsWith(')')) {
+      const splitIdx = token.indexOf('](');
+      const linkText = token.slice(1, splitIdx);
+      const linkUrl = token.slice(splitIdx + 2, -1);
+      parts.push(
+        <a
+          key={key++}
+          href={linkUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ color: '#5b9bd5', textDecoration: 'underline' }}
+        >
+          {linkText}
+        </a>
+      );
     }
     lastIdx = regex.lastIndex;
   }
@@ -43,7 +88,7 @@ function formatInlineMarkdown(text) {
   return parts.length > 0 ? parts : text;
 }
 
-// ===== Rich Markdown Block Renderer =====
+// ===== Rich Markdown & Math Block Renderer =====
 function RichMarkdown({ content }) {
   if (!content) return null;
 
@@ -53,10 +98,16 @@ function RichMarkdown({ content }) {
   let codeBuffer = [];
   let codeLang = '';
 
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
+  let inMathBlock = false;
+  let mathBuffer = [];
 
-    if (line.trim().startsWith('```')) {
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    // 1. Fenced Code Blocks (```)
+    if (trimmed.startsWith('```')) {
       if (inCodeBlock) {
         const codeText = codeBuffer.join('\n');
         elements.push(
@@ -77,7 +128,7 @@ function RichMarkdown({ content }) {
               fontSize: '0.75rem',
               color: 'var(--text-muted)'
             }}>
-              <span>{codeLang || 'CSV / Text'}</span>
+              <span>{codeLang || 'CSV / Code'}</span>
               <button
                 type="button"
                 onClick={() => navigator.clipboard.writeText(codeText)}
@@ -105,24 +156,144 @@ function RichMarkdown({ content }) {
         inCodeBlock = false;
       } else {
         inCodeBlock = true;
-        codeLang = line.trim().slice(3);
+        codeLang = trimmed.slice(3);
       }
+      i++;
       continue;
     }
 
     if (inCodeBlock) {
       codeBuffer.push(line);
+      i++;
       continue;
     }
 
-    if (line.startsWith('### ')) {
+    // 2. Multi-line Display Math ($$ ... $$)
+    if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
+      const math = trimmed.slice(2, -2);
+      const html = renderMath(math, true);
+      elements.push(
+        <div
+          key={`math-${i}`}
+          className="katex-display-wrapper"
+          style={{
+            margin: '16px 0',
+            padding: '10px 14px',
+            background: 'rgba(91, 155, 213, 0.04)',
+            borderRadius: 4,
+            border: '1px solid rgba(91, 155, 213, 0.15)',
+            overflowX: 'auto',
+            textAlign: 'center'
+          }}
+          dangerouslySetInnerHTML={{ __html: html }}
+        />
+      );
+      i++;
+      continue;
+    }
+
+    if (trimmed === '$$') {
+      if (inMathBlock) {
+        const mathText = mathBuffer.join('\n');
+        const html = renderMath(mathText, true);
+        elements.push(
+          <div
+            key={`math-multi-${i}`}
+            className="katex-display-wrapper"
+            style={{
+              margin: '16px 0',
+              padding: '10px 14px',
+              background: 'rgba(91, 155, 213, 0.04)',
+              borderRadius: 4,
+              border: '1px solid rgba(91, 155, 213, 0.15)',
+              overflowX: 'auto',
+              textAlign: 'center'
+            }}
+            dangerouslySetInnerHTML={{ __html: html }}
+          />
+        );
+        mathBuffer = [];
+        inMathBlock = false;
+      } else {
+        inMathBlock = true;
+      }
+      i++;
+      continue;
+    }
+
+    if (inMathBlock) {
+      mathBuffer.push(line);
+      i++;
+      continue;
+    }
+
+    // 3. Markdown Tables (| Col 1 | Col 2 |)
+    if (trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.includes('|')) {
+      const tableLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('|') && lines[i].trim().endsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i++;
+      }
+      if (tableLines.length >= 2) {
+        const parseRow = (r) => r.split('|').slice(1, -1).map(c => c.trim());
+        const headerCols = parseRow(tableLines[0]);
+        const bodyLines = tableLines.slice(1).filter(r => !r.match(/^\|[-:\s|]+\|$/));
+
+        elements.push(
+          <div key={`table-${i}`} style={{ overflowX: 'auto', margin: '14px 0' }}>
+            <table className="table striped" style={{
+              width: '100%',
+              fontSize: '0.85rem',
+              borderCollapse: 'collapse',
+              border: '1px solid var(--border-primary)',
+              borderRadius: 4,
+              overflow: 'hidden'
+            }}>
+              <thead>
+                <tr style={{ background: 'var(--bg-table-header)', borderBottom: '1px solid var(--border-primary)' }}>
+                  {headerCols.map((c, ci) => (
+                    <th key={ci} style={{ padding: '8px 12px', textAlign: 'left', fontWeight: 700, color: '#5b9bd5' }}>
+                      {formatInlineMarkdown(c)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {bodyLines.map((r, ri) => {
+                  const cells = parseRow(r);
+                  return (
+                    <tr key={ri} style={{ borderBottom: '1px solid var(--border-secondary)' }}>
+                      {cells.map((cell, ci) => (
+                        <td key={ci} style={{ padding: '7px 12px', color: 'var(--text-secondary)' }}>
+                          {formatInlineMarkdown(cell)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+        continue;
+      }
+    }
+
+    // 4. Headings
+    if (line.startsWith('#### ')) {
+      elements.push(
+        <h4 key={i} style={{ fontSize: '0.98rem', fontWeight: 700, marginTop: 18, marginBottom: 8, color: '#5b9bd5' }}>
+          {formatInlineMarkdown(line.slice(5))}
+        </h4>
+      );
+    } else if (line.startsWith('### ')) {
       elements.push(
         <div key={i} style={{
-          fontSize: '1.02rem',
+          fontSize: '1.05rem',
           fontWeight: 700,
           color: 'var(--text-primary)',
-          marginTop: 20,
-          marginBottom: 8,
+          marginTop: 22,
+          marginBottom: 10,
           paddingBottom: 4,
           borderBottom: '1px solid var(--border-secondary)',
           display: 'flex',
@@ -134,36 +305,62 @@ function RichMarkdown({ content }) {
       );
     } else if (line.startsWith('## ')) {
       elements.push(
-        <h2 key={i} style={{ fontSize: '1.15rem', fontWeight: 700, marginTop: 22, marginBottom: 10, color: '#5b9bd5' }}>
+        <h2 key={i} style={{ fontSize: '1.18rem', fontWeight: 700, marginTop: 24, marginBottom: 12, color: '#5b9bd5' }}>
           {formatInlineMarkdown(line.slice(3))}
         </h2>
       );
     } else if (line.startsWith('# ')) {
       elements.push(
-        <h1 key={i} style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: 24, marginBottom: 12, color: '#fff' }}>
+        <h1 key={i} style={{ fontSize: '1.3rem', fontWeight: 700, marginTop: 26, marginBottom: 14, color: '#fff' }}>
           {formatInlineMarkdown(line.slice(2))}
         </h1>
+      );
+    } else if (trimmed === '---' || trimmed === '***') {
+      elements.push(<hr key={i} style={{ border: 'none', borderTop: '1px solid var(--border-primary)', margin: '18px 0' }} />);
+    } else if (line.startsWith('> ')) {
+      elements.push(
+        <blockquote key={i} style={{
+          margin: '10px 0',
+          padding: '8px 14px',
+          borderLeft: '4px solid #5b9bd5',
+          background: 'rgba(91, 155, 213, 0.08)',
+          borderRadius: '0 4px 4px 0',
+          color: 'var(--text-secondary)',
+          fontSize: '0.88rem'
+        }}>
+          {formatInlineMarkdown(line.slice(2))}
+        </blockquote>
       );
     } else if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('• ')) {
       const itemText = line.replace(/^[-*•]\s+/, '');
       elements.push(
-        <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 4, paddingLeft: 10, lineHeight: 1.6 }}>
+        <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 5, paddingLeft: 10, lineHeight: 1.65 }}>
           <span style={{ color: '#5b9bd5', fontWeight: 'bold' }}>•</span>
           <span style={{ color: 'var(--text-secondary)' }}>{formatInlineMarkdown(itemText)}</span>
         </div>
       );
-    } else if (line.trim() === '') {
+    } else if (/^\d+\.\s+/.test(trimmed)) {
+      const numMatch = trimmed.match(/^(\d+)\.\s+/);
+      const itemText = trimmed.replace(/^\d+\.\s+/, '');
+      elements.push(
+        <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 5, paddingLeft: 10, lineHeight: 1.65 }}>
+          <span style={{ color: '#5b9bd5', fontWeight: 'bold', fontFamily: 'monospace' }}>{numMatch[1]}.</span>
+          <span style={{ color: 'var(--text-secondary)' }}>{formatInlineMarkdown(itemText)}</span>
+        </div>
+      );
+    } else if (trimmed === '') {
       elements.push(<div key={i} style={{ height: 8 }} />);
     } else {
       elements.push(
-        <p key={i} style={{ marginBottom: 6, lineHeight: 1.65, color: 'var(--text-secondary)' }}>
+        <p key={i} style={{ marginBottom: 8, lineHeight: 1.7, color: 'var(--text-secondary)' }}>
           {formatInlineMarkdown(line)}
         </p>
       );
     }
+    i++;
   }
 
-  return <div style={{ fontSize: '0.9rem' }}>{elements}</div>;
+  return <div style={{ fontSize: '0.92rem' }}>{elements}</div>;
 }
 
 // ===== Sidebar Left Component =====
@@ -318,18 +515,49 @@ function ProblemSidebar({ problem, meta, user, token, onTabSelect }) {
 
       {/* 3. Output Format Box */}
       {(() => {
-        const targetCol = meta?.target_column || '(cột dự đoán)';
+        let targetCol = meta?.target_column;
+        if (!targetCol) {
+          if (code === 'VOAI25-BAHNAR-CLS') targetCol = 'nhan';
+          else if (code === 'VOAI25-BAHNAR-TRANS') targetCol = 'ban_dich';
+          else if (code === 'VOAI25-JIGSAW') targetCol = 'pieces_order';
+          else if (code === 'OLP26-DIMABSA') targetCol = 'valence';
+          else if (code === 'OLP26-NORDLAND') targetCol = 'position';
+          else if (code === 'OLP25-ZH-VI') targetCol = 'tieng_viet';
+          else if (code === 'OLP25-SIGNLANG') targetCol = 'label';
+          else if (code.startsWith('IOAI-HYPERSPACE')) targetCol = 'target';
+          else if (code === 'IOAI-BOBAI') targetCol = 'language';
+          else if (code === 'IOAI-2025-ANTIQUE') targetCol = 'label';
+          else if (code === 'IOAI-2025-WORD-SEG') targetCol = 'segmented';
+          else if (code === 'IOAI-2026-ROBOT') targetCol = 'action';
+          else if (code === 'IOAI-2026-GHOST') targetCol = 'boundary';
+          else targetCol = '(cột dự đoán)';
+        }
+
         const testRows = meta?.files?.find(f => f.name === 'X_test.csv')?.rows;
         const m = (problem.metric || '').toLowerCase();
-        const isRegression = m.includes('rmse') || m.includes('mae');
+        const isRegression = m.includes('rmse') || m.includes('mae') || m.includes('smape') || m.includes('r2');
         const isAuc = m.includes('auc');
-        const validValues = isRegression
-          ? 'Số thực (float), ví dụ: 24.5'
-          : isAuc
-          ? '0 hoặc 1 (nhị phân)'
-          : problem.problem_type === 'nlp'
-          ? 'positive / neutral / negative'
-          : '0 hoặc 1 (nhị phân)';
+
+        let validValues = '0 hoặc 1 (nhị phân)';
+        if (code === 'VOAI25-BAHNAR-CLS') {
+          validValues = '0 hoặc 1 (1: chuẩn Ba Na, 0: không chuẩn)';
+        } else if (code === 'VOAI25-BAHNAR-TRANS' || code === 'OLP25-ZH-VI' || code === 'IOAI-2025-WORD-SEG') {
+          validValues = 'Chuỗi văn bản (String) kết quả';
+        } else if (code === 'VOAI25-JIGSAW') {
+          validValues = 'Chuỗi 15 số (0-14) cách nhau bằng dấu cách';
+        } else if (code === 'OLP26-DIMABSA') {
+          validValues = 'Số thực float trong đoạn [1.00, 9.00]';
+        } else if (code === 'OLP26-NORDLAND') {
+          validValues = 'Số nguyên vị trí (position integer)';
+        } else if (code === 'OLP25-SIGNLANG') {
+          validValues = '10 lớp cử chỉ: Cam_on, Xin_loi, Chao_ban...';
+        } else if (isRegression) {
+          validValues = 'Số thực (float), ví dụ: 24.5';
+        } else if (isAuc) {
+          validValues = 'Xác suất float [0.0, 1.0] hoặc nhị phân 0/1';
+        } else if (problem.problem_type === 'nlp' && m.includes('f1')) {
+          validValues = 'Tên nhãn phân loại hoặc số nguyên';
+        }
 
         return (
           <div className="sidebox" style={{ border: '1px solid rgba(91,155,213,0.35)', boxShadow: '0 0 10px rgba(91,155,213,0.08)' }}>
@@ -363,14 +591,38 @@ function ProblemSidebar({ problem, meta, user, token, onTabSelect }) {
               </div>
 
               {/* Visual preview */}
-              <div style={{ background: 'var(--bg-code, #141414)', border: '1px solid var(--border-secondary)', borderRadius: 4, padding: '8px 10px', fontFamily: 'monospace', fontSize: '0.78rem', color: '#dcdcdc', lineHeight: 1.7 }}>
-                <span style={{ color: '#00cc66', fontWeight: 700 }}>{targetCol}</span>{'\n'}
-                {isRegression ? (
-                  <>24.5{'\n'}18.2{'\n'}33.0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
-                ) : problem.problem_type === 'nlp' ? (
-                  <>positive{'\n'}neutral{'\n'}negative{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+              <div style={{ background: 'var(--bg-code, #141414)', border: '1px solid var(--border-secondary)', borderRadius: 4, padding: '8px 10px', fontFamily: 'monospace', fontSize: '0.78rem', color: '#dcdcdc', lineHeight: 1.7, whiteSpace: 'pre', overflowX: 'auto' }}>
+                {meta?.sub_preview && meta.sub_preview.length > 0 ? (
+                  (() => {
+                    const cols = Object.keys(meta.sub_preview[0]);
+                    return (
+                      <>
+                        <span style={{ color: '#00cc66', fontWeight: 700 }}>{cols.join(',')}</span>{'\n'}
+                        {meta.sub_preview.slice(0, 3).map((r, ri) => (
+                          <span key={ri}>{cols.map(c => r[c]).join(',')}{'\n'}</span>
+                        ))}
+                        <span style={{ color: 'var(--text-muted)' }}>...</span>
+                      </>
+                    );
+                  })()
+                ) : code === 'VOAI25-BAHNAR-CLS' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>id,nhan</span>{'\n'}0,1{'\n'}1,0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : code === 'VOAI25-BAHNAR-TRANS' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>id,ban_dich</span>{'\n'}0,Để đầu tư xây dựng nhà ở...{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : code === 'VOAI25-JIGSAW' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>image_filename,pieces_order</span>{'\n'}masterpiece_1000.png,3 11 0 7 14 2 9...{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : code === 'OLP26-DIMABSA' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>id,valence</span>{'\n'}DIM_2000,7.80{'\n'}DIM_2001,2.50{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : code === 'OLP26-NORDLAND' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>query_id,position</span>{'\n'}q_00000,9045{'\n'}q_00001,9120{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : code === 'OLP25-ZH-VI' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>id,tieng_viet</span>{'\n'}0,Tôi sẽ mang cho bạn một ít .{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : code === 'OLP25-SIGNLANG' ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>sample_id,label</span>{'\n'}sign_1651,Cam_on{'\n'}sign_1922,Xin_loi{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                ) : isRegression ? (
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>{targetCol}</span>{'\n'}24.5{'\n'}18.2{'\n'}33.0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
                 ) : (
-                  <>1{'\n'}0{'\n'}0{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
+                  <><span style={{ color: '#00cc66', fontWeight: 700 }}>{targetCol}</span>{'\n'}1{'\n'}0{'\n'}1{'\n'}<span style={{ color: 'var(--text-muted)' }}>...</span></>
                 )}
               </div>
 
@@ -398,26 +650,41 @@ function ProblemSidebar({ problem, meta, user, token, onTabSelect }) {
       <div className="sidebox">
         <h3>Thang điểm màu</h3>
         <div className="sidebox-content" style={{ padding: '8px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(0, 204, 102, 0.08)', borderRadius: 3 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00cc66' }}>Cao</span>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#00cc66' }}>
-              {isRegression ? '≤ 3.0' : '≥ 80.0%'}
-            </span>
-          </div>
+          {(() => {
+            const m = (problem.metric || '').toLowerCase();
+            const ac = problem.ac_threshold;
+            const isReg = m.includes('rmse') || m.includes('mae') || m.includes('smape');
+            const isPercent = m.includes('custom') || m.includes('accuracy') || m.includes('recall') || m.includes('ppa');
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 170, 0, 0.08)', borderRadius: 3 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffaa00' }}>Vừa</span>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ffaa00' }}>
-              {isRegression ? '3.0 - 6.0' : '50% - 80%'}
-            </span>
-          </div>
+            let highText = isReg ? `≤ ${ac || 3.0}` : isPercent ? `≥ ${ac || 70.0}%` : `≥ ${ac ? (ac * 100).toFixed(0) + '%' : '80.0%'}`;
+            let midText = isReg ? `${ac || 3.0} - ${(ac || 3.0) * 1.5}` : isPercent ? `50.0% - ${ac || 70.0}%` : `50.0% - ${ac ? (ac * 100).toFixed(0) + '%' : '80.0%'}`;
+            let lowText = isReg ? `> ${(ac || 3.0) * 1.5}` : `< 50.0%`;
 
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 68, 68, 0.08)', borderRadius: 3 }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ff4444' }}>Thấp</span>
-            <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ff4444' }}>
-              {isRegression ? '> 6.0' : '< 50.0%'}
-            </span>
-          </div>
+            return (
+              <>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(0, 204, 102, 0.08)', borderRadius: 3 }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#00cc66' }}>Cao (Đạt AC)</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#00cc66' }}>
+                    {highText}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 170, 0, 0.08)', borderRadius: 3 }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ffaa00' }}>Vừa</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ffaa00' }}>
+                    {midText}
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 8px', background: 'rgba(255, 68, 68, 0.08)', borderRadius: 3 }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#ff4444' }}>Thấp</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: 700, fontSize: '0.85rem', color: '#ff4444' }}>
+                    {lowText}
+                  </span>
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 
@@ -976,7 +1243,8 @@ export default function ProblemPage() {
     }
   };
 
-  const meta = PROBLEM_METADATA[code] || PROBLEM_METADATA['AI-001'];
+  // Bài do admin tạo động không được mượn metadata/ảnh Titanic của AI-001.
+  const meta = PROBLEM_METADATA[code] || null;
 
   // Kiểm tra file hợp lệ: đúng đuôi .csv/.txt, không rỗng, không quá lớn
   const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB (khớp giới hạn backend)

@@ -95,3 +95,30 @@ class TestConcurrency:
         # Kiem tra Leaderboard co du 10 nguoi
         lb_res = client.get("/api/problems/AI-001/leaderboard").json()
         assert len(lb_res["entries"]) == 10
+
+    def test_same_user_cannot_race_past_daily_limit(self):
+        db = TestingSessionLocal()
+        problem = db.query(Problem).filter(Problem.code == "AI-001").first()
+        problem.max_submissions_per_day = 1
+        db.commit()
+        db.close()
+
+        login = client.post(
+            "/api/auth/login",
+            json={"username": "contestant_01", "password": "pass123456"},
+        )
+        token = login.json()["access_token"]
+        ans_text = (DATASET_DIR / "AI-001" / "y_answer.csv").read_text(encoding="utf-8")
+        truth_lines = [line.strip() for line in ans_text.splitlines() if line.strip()][1:]
+        request_args = {
+            "data": {"text": "\n".join(truth_lines)},
+            "headers": {"Authorization": f"Bearer {token}"},
+        }
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+            responses = list(executor.map(
+                lambda _: client.post("/api/problems/AI-001/submit", **request_args),
+                range(2),
+            ))
+
+        assert sorted(response.status_code for response in responses) == [200, 429]

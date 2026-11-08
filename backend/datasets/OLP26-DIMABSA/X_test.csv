@@ -1,0 +1,501 @@
+id,text,aspect
+DIM_2000,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2001,"Cảm nhận cá nhân: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2002,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2003,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2004,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2005,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2006,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2007,"Đánh giá chân thực: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2008,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2009,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2010,"Mới đặt thử: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2011,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2012,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2013,"Cảm nhận cá nhân: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2014,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2015,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2016,"Hôm nay mình trải nghiệm: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2017,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2018,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2019,"Mới đặt thử: App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2020,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2021,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2022,Cảm nhận cá nhân: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2023,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2024,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2025,"Cảm nhận cá nhân: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2026,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2027,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2028,"Đánh giá chân thực: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2029,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2030,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2031,"Đánh giá chân thực: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2032,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2033,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2034,"Hôm nay mình trải nghiệm: Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2035,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2036,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2037,"Mới đặt thử: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2038,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2039,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2040,"Mới đặt thử: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2041,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2042,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2043,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2044,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2045,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2046,"Đánh giá chân thực: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2047,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2048,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2049,"Mới đặt thử: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",App
+DIM_2050,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2051,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2052,"Hôm nay mình trải nghiệm: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2053,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2054,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2055,"Mới đặt thử: Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2056,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2057,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2058,"Hôm nay mình trải nghiệm: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2059,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2060,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2061,"Hôm nay mình trải nghiệm: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2062,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2063,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2064,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2065,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2066,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2067,"Mới đặt thử: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2068,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2069,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2070,Mới đặt thử: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2071,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2072,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2073,"Cảm nhận cá nhân: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2074,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2075,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2076,"Đánh giá chân thực: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2077,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2078,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2079,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2080,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2081,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2082,"Mới đặt thử: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2083,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2084,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2085,"Hôm nay mình trải nghiệm: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2086,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2087,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2088,"Mới đặt thử: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2089,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2090,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2091,"Đánh giá chân thực: App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2092,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2093,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2094,"Hôm nay mình trải nghiệm: App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2095,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2096,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2097,"Đánh giá chân thực: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2098,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2099,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2100,"Đánh giá chân thực: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2101,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2102,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2103,"Mới đặt thử: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2104,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2105,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2106,"Hôm nay mình trải nghiệm: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2107,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2108,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2109,Hôm nay mình trải nghiệm: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2110,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2111,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2112,"Hôm nay mình trải nghiệm: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2113,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2114,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2115,"Đánh giá chân thực: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2116,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2117,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2118,"Hôm nay mình trải nghiệm: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2119,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2120,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",App
+DIM_2121,"Đánh giá chân thực: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2122,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2123,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",App
+DIM_2124,"Đánh giá chân thực: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2125,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2126,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2127,"Mới đặt thử: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2128,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2129,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2130,"Đánh giá chân thực: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2131,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2132,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2133,"Đánh giá chân thực: Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2134,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2135,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2136,"Đánh giá chân thực: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2137,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2138,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2139,"Hôm nay mình trải nghiệm: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2140,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2141,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2142,"Hôm nay mình trải nghiệm: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2143,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2144,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2145,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2146,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2147,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2148,"Đánh giá chân thực: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2149,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2150,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2151,"Cảm nhận cá nhân: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2152,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2153,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2154,"Hôm nay mình trải nghiệm: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2155,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2156,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2157,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2158,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2159,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2160,"Đánh giá chân thực: Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2161,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2162,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2163,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2164,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2165,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2166,"Mới đặt thử: Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2167,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2168,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2169,"Hôm nay mình trải nghiệm: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2170,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2171,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2172,"Mới đặt thử: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2173,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2174,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2175,"Cảm nhận cá nhân: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2176,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",App
+DIM_2177,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2178,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2179,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2180,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2181,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2182,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2183,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2184,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2185,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2186,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2187,"Đánh giá chân thực: Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2188,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2189,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2190,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2191,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2192,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2193,"Cảm nhận cá nhân: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2194,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2195,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2196,"Đánh giá chân thực: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2197,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2198,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2199,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2200,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2201,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2202,"Cảm nhận cá nhân: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2203,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2204,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2205,"Hôm nay mình trải nghiệm: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2206,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2207,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2208,"Hôm nay mình trải nghiệm: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2209,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2210,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2211,"Cảm nhận cá nhân: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2212,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2213,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2214,"Cảm nhận cá nhân: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2215,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2216,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2217,"Mới đặt thử: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2218,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2219,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2220,"Cảm nhận cá nhân: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2221,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2222,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2223,"Cảm nhận cá nhân: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2224,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2225,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2226,"Mới đặt thử: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2227,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2228,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2229,"Cảm nhận cá nhân: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2230,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2231,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2232,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2233,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2234,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2235,"Mới đặt thử: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2236,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2237,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2238,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2239,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2240,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2241,"Hôm nay mình trải nghiệm: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2242,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2243,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2244,"Mới đặt thử: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2245,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2246,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2247,"Hôm nay mình trải nghiệm: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2248,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2249,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2250,"Hôm nay mình trải nghiệm: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2251,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2252,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2253,"Đánh giá chân thực: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2254,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",App
+DIM_2255,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2256,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2257,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",App
+DIM_2258,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2259,"Mới đặt thử: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2260,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2261,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2262,"Cảm nhận cá nhân: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2263,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2264,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2265,Mới đặt thử: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2266,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2267,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2268,"Mới đặt thử: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2269,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",App
+DIM_2270,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2271,"Hôm nay mình trải nghiệm: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2272,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2273,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2274,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2275,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2276,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2277,"Cảm nhận cá nhân: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2278,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2279,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2280,"Cảm nhận cá nhân: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2281,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2282,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2283,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2284,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2285,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2286,"Đánh giá chân thực: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2287,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2288,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2289,"Hôm nay mình trải nghiệm: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2290,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2291,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2292,"Cảm nhận cá nhân: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2293,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2294,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2295,"Mới đặt thử: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2296,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2297,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2298,"Cảm nhận cá nhân: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2299,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2300,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2301,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2302,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2303,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2304,"Cảm nhận cá nhân: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2305,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2306,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2307,"Đánh giá chân thực: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2308,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2309,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2310,"Mới đặt thử: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2311,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2312,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2313,"Mới đặt thử: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2314,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2315,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2316,"Hôm nay mình trải nghiệm: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2317,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2318,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2319,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2320,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2321,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2322,"Cảm nhận cá nhân: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2323,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2324,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2325,"Hôm nay mình trải nghiệm: Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2326,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2327,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2328,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2329,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2330,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2331,"Hôm nay mình trải nghiệm: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2332,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2333,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2334,"Cảm nhận cá nhân: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2335,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2336,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2337,"Đánh giá chân thực: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2338,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2339,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2340,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2341,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2342,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2343,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2344,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2345,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2346,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2347,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2348,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2349,"Hôm nay mình trải nghiệm: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2350,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2351,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2352,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2353,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2354,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2355,"Mới đặt thử: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2356,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2357,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2358,"Hôm nay mình trải nghiệm: Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2359,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",phục vụ
+DIM_2360,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2361,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2362,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2363,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2364,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2365,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2366,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2367,"Mới đặt thử: Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2368,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2369,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2370,"Mới đặt thử: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2371,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2372,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2373,Hôm nay mình trải nghiệm: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2374,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2375,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2376,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2377,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2378,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2379,Cảm nhận cá nhân: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2380,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2381,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2382,"Hôm nay mình trải nghiệm: Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2383,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",món ăn
+DIM_2384,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2385,"Đánh giá chân thực: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2386,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2387,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2388,"Mới đặt thử: Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2389,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2390,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2391,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2392,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2393,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2394,"Cảm nhận cá nhân: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",App
+DIM_2395,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2396,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2397,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2398,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2399,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2400,"Cảm nhận cá nhân: Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2401,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2402,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2403,"Đánh giá chân thực: Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2404,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",shipper
+DIM_2405,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2406,"Cảm nhận cá nhân: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2407,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2408,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2409,"Hôm nay mình trải nghiệm: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2410,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2411,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2412,"Cảm nhận cá nhân: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2413,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2414,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2415,"Cảm nhận cá nhân: Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2416,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2417,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2418,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2419,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2420,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2421,"Mới đặt thử: Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2422,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2423,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2424,"Hôm nay mình trải nghiệm: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2425,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2426,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2427,"Đánh giá chân thực: Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2428,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2429,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",bản cập nhật
+DIM_2430,"Hôm nay mình trải nghiệm: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2431,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2432,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2433,Hôm nay mình trải nghiệm: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2434,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2435,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2436,"Mới đặt thử: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2437,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2438,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",shipper
+DIM_2439,"Cảm nhận cá nhân: Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2440,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2441,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",thái độ
+DIM_2442,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2443,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",pin
+DIM_2444,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",đường may
+DIM_2445,"Mới đặt thử: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2446,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2447,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2448,"Cảm nhận cá nhân: Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2449,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2450,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2451,Cảm nhận cá nhân: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2452,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",đồ uống
+DIM_2453,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",không gian
+DIM_2454,"Mới đặt thử: Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2455,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2456,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",khuyến mãi
+DIM_2457,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2458,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2459,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2460,"Cảm nhận cá nhân: Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",thanh toán
+DIM_2461,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2462,"Hương vị cà phê đậm đà chuẩn gu, không gian yên tĩnh thích hợp làm việc.",hương vị
+DIM_2463,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2464,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2465,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2466,Cảm nhận cá nhân: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc
+DIM_2467,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2468,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",view
+DIM_2469,"Mới đặt thử: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2470,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",xe
+DIM_2471,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2472,"Cảm nhận cá nhân: App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2473,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2474,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",giá thành
+DIM_2475,"Hôm nay mình trải nghiệm: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2476,"Khuyến mãi ghi giảm 50% mà áp mã toàn báo hết lượt, thất vọng.",hệ thống
+DIM_2477,"Chất lượng áo thun cotton dày dặn, đường may tỉ mỉ không chỉ thừa.",chất lượng
+DIM_2478,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2479,"Giá thành sinh viên, phần cơm gà góc tư đầy đặn ăn no căng bụng.",món ăn
+DIM_2480,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2481,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",đóng gói
+DIM_2482,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2483,"Đóng gói cẩn thận 2 lớp chống sốc, sản phẩm đúng mô tả 100%.",sản phẩm
+DIM_2484,"Đánh giá chân thực: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2485,"Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.",giá
+DIM_2486,"Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",dịch vụ hỗ trợ
+DIM_2487,Đánh giá chân thực: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2488,"Tài xế bấm còi inh ỏi chạy ẩu, xe bẩn và có mùi khó chịu.",tài xế
+DIM_2489,"Giá cước đắt đỏ quá, app lại hay bị crash lúc thanh toán.",giá cước
+DIM_2490,"Hôm nay mình trải nghiệm: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chống ồn
+DIM_2491,"Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.",giao hàng
+DIM_2492,Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,điều hòa
+DIM_2493,"Cảm nhận cá nhân: Giao sai màu áo, nhắn tin shop giải quyết hoàn tiền cực kỳ nhanh nhẹn.",sản phẩm
+DIM_2494,"Màn hình điện thoại hiển thị sắc nét, pin trâu xài 2 ngày thoải mái.",màn hình
+DIM_2495,"Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.",chất âm
+DIM_2496,"App giao diện mượt mà, nhưng shipper giao hàng trễ 30 phút.",thời gian giao
+DIM_2497,"Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.",ứng dụng
+DIM_2498,"Món ăn nêm nếm rất vừa vị, nhân viên phục vụ tận tình chu đáo.",nhân viên
+DIM_2499,Đánh giá chân thực: Phòng ốc sạch sẽ thoáng mát nhưng điều hòa kêu rè rè suốt đêm.,phòng ốc

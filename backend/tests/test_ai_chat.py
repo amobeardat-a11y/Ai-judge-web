@@ -1,0 +1,130 @@
+import pytest
+import ai_chat
+
+from ai_chat import (
+    BaseProvider,
+    ChatError,
+    ChatService,
+    MAX_TOTAL_TOKENS,
+    ProviderFailure,
+    ProviderResult,
+    SlidingWindowRateLimiter,
+    conservative_token_count,
+    output_budget,
+    GeminiProvider,
+)
+
+
+class FakeProvider(BaseProvider):
+    def __init__(self, name, input_tokens=500, result=None, failure=None):
+        self.name = name
+        self.input_tokens = input_tokens
+        self.result = result or ProviderResult("ok", input_tokens, 100)
+        self.failure = failure
+        self.calls = []
+
+    def count_input(self, system_prompt, message):
+        self.calls.append(("count", system_prompt, message))
+        return self.input_tokens
+
+    def generate(self, system_prompt, message, max_output_tokens):
+        self.calls.append(("generate", system_prompt, message, max_output_tokens))
+        if self.failure:
+            raise self.failure
+        return self.result
+
+
+def test_token_budget_boundary_examples():
+    assert output_budget(500) == 1500
+    assert output_budget(1900) == 100
+    assert output_budget(2000) == 0
+    assert output_budget(2500) == 0
+
+
+def test_conservative_counter_counts_utf8_and_overhead():
+    assert conservative_token_count("a", "đ") == 1 + len("đ".encode("utf-8")) + 32
+
+
+def test_gemini_count_includes_system_prompt_and_keeps_key_out_of_url(monkeypatch):
+    captured = {}
+
+    def fake_post(url, headers, payload, timeout):
+        captured.update(url=url, headers=headers, payload=payload, timeout=timeout)
+        return {"totalTokens": 42}
+
+    monkeypatch.setattr(ai_chat, "_post_json", fake_post)
+    provider = GeminiProvider("super-secret", "gemini-3.8-flash", 5)
+
+    assert provider.count_input("system", "user") == 42
+    assert "super-secret" not in captured["url"]
+    assert captured["headers"]["x-goog-api-key"] == "super-secret"
+    request = captured["payload"]["generateContentRequest"]
+    assert request["model"] == "models/gemini-3.8-flash"
+    assert request["systemInstruction"]["parts"][0]["text"] == "system"
+    assert request["contents"][0]["parts"][0]["text"] == "user"
+
+
+def test_stateless_request_uses_only_system_and_current_message():
+    provider = FakeProvider("primary")
+    service = ChatService([provider], cooldown_seconds=0)
+
+    response = service.ask_sync("  sửa lỗi hàm này  ")
+
+    assert response["answer"] == "ok"
+    assert provider.calls[0][2] == "sửa lỗi hàm này"
+    assert provider.calls[1][2] == "sửa lỗi hàm này"
+    assert provider.calls[1][3] == 1500
+    assert response["usage"]["total_tokens"] == 600
+    assert response["usage"]["limit"] == MAX_TOTAL_TOKENS
+
+
+def test_fallback_when_failed_provider_reports_zero_usage():
+    primary = FakeProvider("primary", failure=ProviderFailure("rate_limited", True, 0))
+    backup = FakeProvider("backup", input_tokens=400, result=ProviderResult("backup answer", 400, 80))
+    service = ChatService([primary, backup], cooldown_seconds=60)
+
+    response = service.ask_sync("question")
+
+    assert response["provider"] == "backup"
+    assert response["fallback_used"] is True
+    assert response["attempts"] == [
+        {"provider": "primary", "status": "rate_limited"},
+        {"provider": "backup", "status": "success"},
+    ]
+
+
+def test_unknown_failed_usage_stops_fallback_fail_closed():
+    primary = FakeProvider("primary", failure=ProviderFailure("network_error", True, None))
+    backup = FakeProvider("backup")
+    service = ChatService([primary, backup], cooldown_seconds=60)
+
+    with pytest.raises(ChatError) as caught:
+        service.ask_sync("question")
+
+    assert caught.value.status_code == 503
+    assert not backup.calls
+    assert "2.000 token" in str(caught.value)
+
+
+def test_rejects_input_that_leaves_no_output_budget():
+    provider = FakeProvider("primary", input_tokens=2000)
+    service = ChatService([provider])
+
+    with pytest.raises(ChatError) as caught:
+        service.ask_sync("too long")
+
+    assert caught.value.status_code == 400
+    assert all(call[0] != "generate" for call in provider.calls)
+
+
+def test_rate_limiter_sliding_window():
+    now = [10.0]
+    limiter = SlidingWindowRateLimiter(limit=2, window_seconds=60, clock=lambda: now[0])
+    limiter.check("user")
+    limiter.check("user")
+    with pytest.raises(ChatError) as caught:
+        limiter.check("user")
+    assert caught.value.status_code == 429
+
+    now[0] = 71.0
+    limiter.check("user")

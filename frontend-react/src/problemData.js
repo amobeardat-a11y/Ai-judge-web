@@ -851,5 +851,275 @@ export const PROBLEM_METADATA = {
       { sales: 805.6 },
       { sales: 968.2 }
     ]
+  },
+
+  'VOAI25-BAHNAR-CLS': {
+    image: '/images/ai-default.svg',
+    tagline: 'Kỳ thi Olympic Trí tuệ Nhân tạo Quốc gia 2025 (VOAI 2025) — Nhiệm vụ 1: Phân loại văn bản Ba Na chuẩn chỉnh hay văn bản nhiễu / sai ngữ pháp.',
+    files: [
+      { name: 'train.csv', rows: 1100, cols: 3, size: '82 KB', desc: '1.100 mẫu văn bản tiếng Ba Na kèm nhãn kiểm định nhan (1: Chuẩn chỉnh, 0: Nhiễu / Không chuẩn).' },
+      { name: 'X_test.csv', rows: 400, cols: 2, size: '30 KB', desc: '400 văn bản kiểm thử cần phân loại tính chuẩn chỉnh (chỉ gồm cột id và van_ban_goc).' },
+      { name: 'sample_submission.csv', rows: 400, cols: 2, size: '3 KB', desc: 'File nộp bài mẫu 400 dòng với 2 cột: id,nhan (0 hoặc 1).' }
+    ],
+    column_types: {
+      id: 'int64',
+      van_ban_goc: 'string / object',
+      nhan: 'int64 (0 hoặc 1)'
+    },
+    target_column: 'nhan',
+    dictionary: [
+      { col: 'id', type: 'int64', desc: 'Mã định danh duy nhất của câu văn bản', sample: '0, 1, 2...' },
+      { col: 'van_ban_goc', type: 'string / object', desc: 'Đoạn văn bản chữ Ba Na hoặc văn bản bị suy biến, cần phân loại', sample: "Kơ kach pơtăm: Jơnang ami ôn đinh..." },
+      { col: 'nhan (Target)', type: 'int64 (0 / 1)', desc: 'Nhãn kiểm định tính chuẩn ngữ pháp/ngữ nghĩa: 1 (chuẩn chỉnh), 0 (không chuẩn)', sample: '1 hoặc 0' }
+    ],
+    train_preview: [
+      { id: 0, van_ban_goc: "Thực hiện kế hoạch phát triển kinh tế xã hội Yua đei vei jên", nhan: 0 },
+      { id: 1, van_ban_goc: "Kơ kach pơtăm: Jơnang ami ôn đinh, chêp 'long kon jơh duh tơdrong lêch vươn năm pơtăm. Adrĭng teh xam ham lương kơtă lư, thoat đak khê phai khơl teh 'bŭ tơm sư đak bĭ tưng lơ̆m trôm pơtăm đưng rŏng rim măng ami grông", nhan: 1 },
+      { id: 2, van_ban_goc: "minh pơnuôt", nhan: 1 },
+      { id: 3, van_ban_goc: "Hơnăm 2020, tơring Gia Lai đei 7 tơdrong jang pơtăm", nhan: 0 },
+      { id: 4, van_ban_goc: "rim măng ami grông đak bĭ tưng", nhan: 1 }
+    ],
+    test_preview: [
+      { id: 0, van_ban_goc: "sư atung loai jan, jơnang jĭt Ahrĕi plênh jĭ apoh la tơdrong alưng dêh rim tơkan lơ̆m" },
+      { id: 1, van_ban_goc: "Pơgơl Hŭn uy, HĐND, UBND dâng hương weng sư vong hoa viêng mô rim anh hung liêt si dơnŏ Nghia trang liêt si thoi ky niêm 72 sơnăm năr TBLS" },
+      { id: 2, van_ban_goc: "Kua 'noh pơgŏp tơdrong pôk xuôn tơdrong băt ăn nă ma lơ̆m tơring huyên băt đei thu 'yŏk đơ̆ng tơdrong hŏk nghê weng chu đông chă nghê trơ trŏ adrĭng tơdrong đơ̆ng ơkơ̆u weng tơdrong wă chă yuô đơ̆ng xa hôi" },
+      { id: 3, van_ban_goc: "Tổ chức hội nghị triển khai nhiệm vụ năm 2025" },
+      { id: 4, van_ban_goc: "pơtơ̆p yua đơn vĭ ngŏ hnhĕi jơh pơm" }
+    ],
+    sub_preview: [
+      { id: 0, nhan: 1 },
+      { id: 1, nhan: 0 },
+      { id: 2, nhan: 1 },
+      { id: 3, nhan: 0 },
+      { id: 4, nhan: 1 }
+    ]
+  },
+
+  'VOAI25-BAHNAR-TRANS': {
+    image: '/images/ai-default.svg',
+    tagline: 'Kỳ thi Olympic Trí tuệ Nhân tạo Quốc gia 2025 (VOAI 2025) — Nhiệm vụ 2: Dịch thuật tự động văn bản chữ Ba Na chuẩn chỉnh sang tiếng Việt.',
+    files: [
+      { name: 'train.csv', rows: 1200, cols: 3, size: '210 KB', desc: '1.200 cặp câu song ngữ chuẩn Ba Na – Việt từ kho ngữ liệu chính thức EAAI24 (HCMUT-VNU).' },
+      { name: 'X_test.csv', rows: 300, cols: 2, size: '48 KB', desc: '300 câu chữ Ba Na cần dịch sang tiếng Việt (gồm 2 cột: id, van_ban_goc).' },
+      { name: 'sample_submission.csv', rows: 300, cols: 2, size: '42 KB', desc: 'File mẫu nộp bài với 2 cột: id,ban_dich.' }
+    ],
+    column_types: {
+      id: 'int64',
+      van_ban_goc: 'string / object',
+      ban_dich: 'string / object'
+    },
+    target_column: 'ban_dich',
+    dictionary: [
+      { col: 'id', type: 'int64', desc: 'Mã số câu theo thứ tự', sample: '0, 1, 2...' },
+      { col: 'van_ban_goc', type: 'string / object', desc: 'Câu nguồn viết bằng chữ Ba Na chuẩn chỉnh', sample: "Rim trương hok phô thông tơ apung teh cham..." },
+      { col: 'ban_dich (Target)', type: 'string / object', desc: 'Bản dịch tiếng Việt chính xác và tự nhiên tương ứng', sample: "Các trường trung học phổ thông trên địa bàn tỉnh..." }
+    ],
+    train_preview: [
+      { id: 0, van_ban_goc: "Sư tơgŭm pơm hnam uĕi ăn hŏk sinh, sinh viên lơ̆m rim trương, dơnŏ pơtơ̆p yua đơn vĭ ngŏ hnhĕi", ban_dich: "Để đầu tư xây dựng nhà ở cho học sinh sinh viên tại các trường, cơ sở đào tạo do đơn vị quản lý." },
+      { id: 1, van_ban_goc: "Rim trương hok phô thông tơ apung teh cham tinh tô chưk pơm 'lưng nô̆i yung pơ tâp bjo kô truyên 'Binh Đĭnh ăn rim trương hok.", ban_dich: "Các trường trung học phổ thông trên địa bàn tỉnh tổ chức triển khai có hiệu quả nội dung giảng dạy võ cổ truyền Bình Định trong trường học." },
+      { id: 2, van_ban_goc: "Hơnăm 2019, tơdrong jang kơ bơng đei pơm 'lơ̆i hơmơ̆u đei 7,5%", ban_dich: "Năm 2019, tốc độ tăng trưởng kinh tế đạt khá cao đạt 7,5%" }
+    ],
+    test_preview: [
+      { id: 0, van_ban_goc: "Rây ksê: Rây yăl arih pơnhôm uĕi măt ơla hla kơna khŏ 'boh, chich hut kơtă pơm hla tơtoanh..." },
+      { id: 1, van_ban_goc: "pêng" },
+      { id: 2, van_ban_goc: "Lư apung the brư adrol ơu ahrĕi jơh đĕi kse loi đơng mau kse đơng kumi..." }
+    ],
+    sub_preview: [
+      { id: 0, ban_dich: "Rầy mềm: Rầy non và trưởng thành sống tập trung ở mặt dưới lá non..." },
+      { id: 1, ban_dich: "bánh" },
+      { id: 2, ban_dich: "Nhiều vùng đất hoang trước đây nay đã được phủ xanh..." }
+    ]
+  },
+
+  'VOAI25-JIGSAW': {
+    image: '/images/ai-default.svg',
+    tagline: 'Kỳ thi Olympic Trí tuệ Nhân tạo Quốc gia 2025 (VOAI 2025) — Tác vụ 2: Khôi phục kiệt tác tranh số hóa bị xáo trộn vị trí 15 mảnh ghép chữ nhật (3x5).',
+    files: [
+      { name: 'train.csv', rows: 1000, cols: 5, size: '135 KB', desc: '1.000 tác phẩm gồm ma trận tương thích cạnh, gợi ý góc và chuỗi hoán vị chuẩn 15 mảnh.' },
+      { name: 'X_test.csv', rows: 300, cols: 4, size: '42 KB', desc: '300 bức tranh kiểm thử cần tìm thứ tự ghép hoàn chỉnh 15 mảnh (0 đến 14).' },
+      { name: 'sample_submission.csv', rows: 300, cols: 2, size: '22 KB', desc: 'File mẫu gồm cột image_filename và pieces_order (15 số cách nhau bằng dấu cách).' }
+    ],
+    column_types: {
+      image_filename: 'string',
+      corner_hint: 'int64 (0..14)',
+      edge_compatibility: 'float64',
+      shuffled_pieces: 'string (15 số)',
+      pieces_order: 'string (15 số)'
+    },
+    target_column: 'pieces_order',
+    dictionary: [
+      { col: 'image_filename', type: 'string', desc: 'Tên định danh của bức tranh kiệt tác bị phân rã', sample: 'masterpiece_1000_shuffled.png' },
+      { col: 'corner_hint', type: 'int64 (0..14)', desc: 'Chỉ số mảnh ghép được xác định là mảnh góc trên-trái (vị trí 0)', sample: '3' },
+      { col: 'edge_compatibility', type: 'float64', desc: 'Điểm tương thích biên màu sắc/gradient trung bình giữa các mảnh', sample: '0.785' },
+      { col: 'shuffled_pieces', type: 'string', desc: 'Danh sách 15 chỉ số mảnh trong ảnh phân rã', sample: '12 1 6 0 8 9 14 3 13 11 10 7 4 2 5' },
+      { col: 'pieces_order (Target)', type: 'string', desc: 'Thứ tự 15 mảnh ghép cần xếp từ trái qua phải, trên xuống dưới (3 hàng x 5 cột)', sample: '3 11 0 7 14 2 9 5 12 1 6 10 4 13 8' }
+    ],
+    train_preview: [
+      { image_filename: "masterpiece_0000_shuffled.png", corner_hint: 0, edge_compatibility: 0.726, shuffled_pieces: "0 13 10 5 1 4 2 9 8 14 12 11 6 3 7", pieces_order: "0 4 6 13 5 3 12 14 8 7 2 11 10 1 9" },
+      { image_filename: "masterpiece_0001_shuffled.png", corner_hint: 2, edge_compatibility: 0.910, shuffled_pieces: "13 5 0 2 8 3 4 6 11 7 14 12 1 10 9", pieces_order: "2 12 3 5 6 1 7 9 4 14 13 8 11 0 10" },
+      { image_filename: "masterpiece_0002_shuffled.png", corner_hint: 8, edge_compatibility: 0.825, shuffled_pieces: "13 14 8 10 5 9 12 4 0 1 11 3 6 7 2", pieces_order: "8 9 14 11 7 4 12 13 2 5 3 10 6 0 1" }
+    ],
+    test_preview: [
+      { image_filename: "masterpiece_1000_shuffled.png", corner_hint: 3, edge_compatibility: 0.731, shuffled_pieces: "12 1 6 0 8 9 14 3 13 11 10 7 4 2 5" },
+      { image_filename: "masterpiece_1001_shuffled.png", corner_hint: 6, edge_compatibility: 0.724, shuffled_pieces: "1 5 14 9 6 7 0 10 4 2 8 13 11 3 12" },
+      { image_filename: "masterpiece_1002_shuffled.png", corner_hint: 3, edge_compatibility: 0.784, shuffled_pieces: "14 1 11 0 4 8 7 9 5 6 2 12 13 10 3" }
+    ],
+    sub_preview: [
+      { image_filename: "masterpiece_1000_shuffled.png", pieces_order: "3 11 0 7 14 2 9 5 12 1 6 10 4 13 8" },
+      { image_filename: "masterpiece_1001_shuffled.png", pieces_order: "6 1 10 4 2 8 13 11 3 12 5 14 9 7 0" },
+      { image_filename: "masterpiece_1002_shuffled.png", pieces_order: "3 14 1 11 0 4 8 7 9 5 6 2 12 13 10" }
+    ]
+  },
+
+  'OLP26-DIMABSA': {
+    image: '/images/ai-default.svg',
+    tagline: "Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2026 (OLP'AI 2026) — Tác vụ 1: Phân tích cảm xúc theo khía cạnh đa chiều (Dimensional ABSA) dự đoán chỉ số Valence liên tục trong đoạn [1.00, 9.00].",
+    files: [
+      { name: 'train.csv', rows: 2000, cols: 4, size: '175 KB', desc: '2.000 mẫu nhận xét thực tế kèm khía cạnh (aspect) và điểm cảm xúc Valence liên tục [1.00, 9.00].' },
+      { name: 'X_test.csv', rows: 500, cols: 3, size: '42 KB', desc: '500 mẫu kiểm thử gồm id, text, aspect cần dự đoán valence.' },
+      { name: 'sample_submission.csv', rows: 500, cols: 2, size: '8 KB', desc: 'File nộp bài mẫu 500 dòng với 2 cột: id,valence.' }
+    ],
+    column_types: {
+      id: 'string',
+      text: 'string',
+      aspect: 'string',
+      valence: 'float64 [1.00, 9.00]'
+    },
+    target_column: 'valence',
+    dictionary: [
+      { col: 'id', type: 'string', desc: 'Mã định danh duy nhất của mẫu nhận xét', sample: 'DIM_0000, DIM_0001...' },
+      { col: 'text', type: 'string', desc: 'Toàn văn nội dung câu nhận xét, đánh giá của khách hàng', sample: 'Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.' },
+      { col: 'aspect', type: 'string', desc: 'Khía cạnh mục tiêu cụ thể trong câu cần đánh giá cảm xúc', sample: 'view, đồ uống, giá...' },
+      { col: 'valence (Target)', type: 'float64 [1.00, 9.00]', desc: 'Mức độ cảm xúc liên tục (1.00: cực kỳ tiêu cực, 5.00: trung tính, 9.00: cực kỳ tích cực)', sample: '8.25, 5.39, 1.88...' }
+    ],
+    train_preview: [
+      { id: "DIM_0000", text: "Mới đặt thử: Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.", aspect: "đồ uống", valence: 5.39 },
+      { id: "DIM_0001", text: "Quán trà sữa view đẹp sống ảo đỉnh, đồ uống tạm ổn nhưng giá hơi chát.", aspect: "view", valence: 8.25 },
+      { id: "DIM_0002", text: "Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.", aspect: "bản cập nhật", valence: 1.88 }
+    ],
+    test_preview: [
+      { id: "DIM_2000", text: "Giao hàng siêu tốc chỉ sau 20 phút đặt, shipper nhiệt tình thân thiện.", aspect: "shipper" },
+      { id: "DIM_2001", text: "Cảm nhận cá nhân: Chất âm tai nghe bass ấm treb sáng, chống ồn chủ động hoạt động tốt.", aspect: "chất âm" },
+      { id: "DIM_2002", text: "Ứng dụng giật lag liên tục, cập nhật phiên bản mới còn tệ hơn.", aspect: "ứng dụng" }
+    ],
+    sub_preview: [
+      { id: "DIM_2000", valence: 8.70 },
+      { id: "DIM_2001", valence: 8.10 },
+      { id: "DIM_2002", valence: 1.50 }
+    ]
+  },
+
+  'OLP26-NORDLAND': {
+    image: '/images/ai-default.svg',
+    tagline: "Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2026 (OLP'AI 2026) — Tác vụ 2: Định vị tàu hoả bốn mùa (Visual Place Recognition) trên tuyến đường sắt Nordland 729 km.",
+    files: [
+      { name: 'train.csv', rows: 1400, cols: 22, size: '210 KB', desc: '1.400 vị trí khung hình camera kèm đặc trưng GPS, điều kiện ánh sáng, cảnh quan và position chuẩn.' },
+      { name: 'X_test.csv', rows: 450, cols: 21, size: '68 KB', desc: '450 ảnh camera mùa hè cần dự đoán chỉ số vị trí position tương ứng trong kho ảnh mùa đông.' },
+      { name: 'sample_submission.csv', rows: 450, cols: 2, size: '6 KB', desc: 'File mẫu nộp bài 450 dòng với 2 cột: query_id,position.' }
+    ],
+    column_types: {
+      query_id: 'string',
+      km_marker: 'float64',
+      hour: 'int64',
+      scenery_type: 'int64',
+      tunnel_indicator: 'int64 (0/1)',
+      position: 'int64'
+    },
+    target_column: 'position',
+    dictionary: [
+      { col: 'query_id', type: 'string', desc: 'Mã định danh ảnh khung hình camera mùa hè', sample: 'q_00000, q_00001...' },
+      { col: 'km_marker', type: 'float64', desc: 'Cột mốc kilômét dọc theo tuyến đường sắt Nordland (0.0 đến 729.0 km)', sample: '145.2, 430.8...' },
+      { col: 'scenery_type', type: 'int64 (0..4)', desc: 'Loại địa hình (rừng núi tuyết, thung lũng, ven biển hẹp, cầu bắc ngang, hầm)', sample: '0, 1, 2...' },
+      { col: 'tunnel_indicator', type: 'int64 (0 / 1)', desc: '1 nếu tàu đang di chuyển qua đường hầm (mất hoàn toàn GPS)', sample: '0 hoặc 1' },
+      { col: 'position (Target)', type: 'int64', desc: 'Số nguyên vị trí khung hình dọc tuyến đường sắt. Đúng nếu sai lệch so với vị trí thật <= 10 khung hình', sample: '9045, 9120...' }
+    ],
+    train_preview: [
+      { query_id: "tr_0000", km_marker: 12.4, hour: 11, scenery_type: 1, tunnel_indicator: 0, position: 1240 },
+      { query_id: "tr_0001", km_marker: 12.5, hour: 11, scenery_type: 1, tunnel_indicator: 0, position: 1250 },
+      { query_id: "tr_0002", km_marker: 12.6, hour: 11, scenery_type: 1, tunnel_indicator: 0, position: 1260 }
+    ],
+    test_preview: [
+      { query_id: "q_00000", km_marker: 110.0, hour: 14, scenery_type: 2, tunnel_indicator: 0 },
+      { query_id: "q_00001", km_marker: 110.1, hour: 14, scenery_type: 2, tunnel_indicator: 0 },
+      { query_id: "q_00002", km_marker: 110.2, hour: 14, scenery_type: 2, tunnel_indicator: 0 }
+    ],
+    sub_preview: [
+      { query_id: "q_00000", position: 11000 },
+      { query_id: "q_00001", position: 11010 },
+      { query_id: "q_00002", position: 11020 }
+    ]
+  },
+
+  'OLP25-ZH-VI': {
+    image: '/images/ai-default.svg',
+    tagline: "Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2025 (OLP'AI 2025) — Tác vụ 1: Dịch thuật tự động câu tiếng Trung giản thể (中文) sang tiếng Việt.",
+    files: [
+      { name: 'train.csv', rows: 1200, cols: 3, size: '145 KB', desc: '1.200 cặp câu song ngữ Trung – Việt chuẩn.' },
+      { name: 'X_test.csv', rows: 300, cols: 2, size: '25 KB', desc: '300 câu tiếng Trung kiểm thử cần dịch sang tiếng Việt (cột id, tieng_trung).' },
+      { name: 'sample_submission.csv', rows: 300, cols: 2, size: '28 KB', desc: 'File mẫu nộp bài 300 dòng với 2 cột: id,tieng_viet.' }
+    ],
+    column_types: {
+      id: 'int64',
+      tieng_trung: 'string',
+      tieng_viet: 'string'
+    },
+    target_column: 'tieng_viet',
+    dictionary: [
+      { col: 'id', type: 'int64', desc: 'Mã số câu theo thứ tự', sample: '0, 1, 2...' },
+      { col: 'tieng_trung', type: 'string', desc: 'Câu tiếng Trung giản thể (Unicode)', sample: '我会给您拿一些。' },
+      { col: 'tieng_viet (Target)', type: 'string', desc: 'Câu dịch tiếng Việt tương ứng', sample: 'Tôi sẽ mang cho bạn một ít .' }
+    ],
+    train_preview: [
+      { id: 0, tieng_trung: "我会给您拿一些。", tieng_viet: "Tôi sẽ mang cho bạn một ít ." },
+      { id: 1, tieng_trung: "如果你还有什么需要的就告诉我。", tieng_viet: "Nếu bạn cần điều gì khác hãy cho tôi biết ." },
+      { id: 2, tieng_trung: "不用担心那件事。", tieng_viet: "Đừng lo lắng về điều đó ." }
+    ],
+    test_preview: [
+      { id: 0, tieng_trung: "今天北京的天气非常晴朗。" },
+      { id: 1, tieng_trung: "我们应该互相学习共同进步。" },
+      { id: 2, tieng_trung: "这是我们公司最新研发的产品。" }
+    ],
+    sub_preview: [
+      { id: 0, tieng_viet: "Hôm nay thời tiết ở Bắc Kinh rất đẹp trời ." },
+      { id: 1, tieng_viet: "Chúng ta nên học hỏi lẫn nhau để cùng tiến bộ ." },
+      { id: 2, tieng_viet: "Đây là sản phẩm mới nhất được công ty chúng tôi phát triển ." }
+    ]
+  },
+
+  'OLP25-SIGNLANG': {
+    image: '/images/ai-default.svg',
+    tagline: "Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2025 (OLP'AI 2025) — Tác vụ 2: Nhận diện ngôn ngữ ký hiệu tiếng Việt cho người khiếm thị (10 lớp cử chỉ tay từ 63 tọa độ đặc trưng khớp).",
+    files: [
+      { name: 'train.csv', rows: 1600, cols: 65, size: '890 KB', desc: '1.600 mẫu cử chỉ kèm 63 tọa độ khớp tay (21 landmarks x 3D [x,y,z]) và nhãn cử chỉ.' },
+      { name: 'X_test.csv', rows: 400, cols: 64, size: '220 KB', desc: '400 mẫu kiểm thử không kèm nhãn cần phân loại cử chỉ.' },
+      { name: 'sample_submission.csv', rows: 400, cols: 2, size: '7 KB', desc: 'File mẫu nộp bài 400 dòng với 2 cột: sample_id,label.' }
+    ],
+    column_types: {
+      sample_id: 'string',
+      label: 'string (10 lớp)',
+      lm_0: 'float64',
+      lm_62: 'float64'
+    },
+    target_column: 'label',
+    dictionary: [
+      { col: 'sample_id', type: 'string', desc: 'Mã định danh mẫu cử chỉ bàn tay', sample: 'sign_0000, sign_0001...' },
+      { col: 'lm_0 .. lm_62', type: 'float64', desc: '63 tọa độ không gian 3D của 21 điểm mốc xương khớp bàn tay (MediaPipe / Leap Motion)', sample: '0.4238, -1.0130, 0.1886...' },
+      { col: 'label (Target)', type: 'string (10 lớp)', desc: 'Tên cử chỉ ngôn ngữ ký hiệu (Cam_on, Xin_loi, Chao_ban, Tam_biet, An_ui, Gia_dinh, Ban_be, Bac_si, Hoc_tap, Dong_y)', sample: 'Cam_on' }
+    ],
+    train_preview: [
+      { sample_id: "sign_0000", label: "Cam_on", lm_0: 0.5392, lm_1: -0.4498, lm_2: -0.4270 },
+      { sample_id: "sign_0001", label: "Xin_loi", lm_0: -0.1498, lm_1: 0.1970, lm_2: -0.6325 },
+      { sample_id: "sign_0002", label: "Chao_ban", lm_0: 0.1291, lm_1: -0.3875, lm_2: -0.4258 }
+    ],
+    test_preview: [
+      { sample_id: "sign_1651", lm_0: 0.4238, lm_1: -1.0130, lm_2: 0.1886 },
+      { sample_id: "sign_1922", lm_0: -1.0321, lm_1: 0.9806, lm_2: -0.6360 },
+      { sample_id: "sign_0160", lm_0: -0.1498, lm_1: 0.1970, lm_2: -0.6325 }
+    ],
+    sub_preview: [
+      { sample_id: "sign_1651", label: "Cam_on" },
+      { sample_id: "sign_1922", label: "Xin_loi" },
+      { sample_id: "sign_0160", label: "Chao_ban" }
+    ]
   }
 };

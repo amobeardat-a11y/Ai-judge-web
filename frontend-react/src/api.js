@@ -168,6 +168,24 @@ export const API = {
     return r.json();
   },
 
+  async chatWithAI(message, token) {
+    const r = await fetch(`${API_BASE}/api/ai/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ message }),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const error = new Error(data?.detail?.message || data?.detail || 'Không thể kết nối trợ lý AI');
+      error.attempts = data?.detail?.attempts || [];
+      throw error;
+    }
+    return data;
+  },
+
   async submitProblem(code, formData, token) {
     const r = await fetch(`${API_BASE}/api/problems/${code}/submit`, {
       method: 'POST',
@@ -478,6 +496,14 @@ export function contestStatus(contest) {
   return 'ongoing';
 }
 
+const LOWER_IS_BETTER_METRICS = new Set([
+  'rmse', 'mae', 'rmsle', 'mape', 'smape', 'log_loss', 'binary_crossentropy'
+]);
+
+export function isLowerBetterMetric(metric = '') {
+  return LOWER_IS_BETTER_METRICS.has(metric.toLowerCase().replaceAll('-', '_').replaceAll(' ', '_'));
+}
+
 export function getRatingClass(rating, isAdmin = false, isStaff = false) {
   if (isAdmin) return 'admin';
   if (isStaff) return 'staff';
@@ -500,11 +526,15 @@ export function getScoreLevel(score, metric = 'accuracy') {
   }
 
   const m = (metric || '').toLowerCase();
-  const isRegression = m.includes('rmse') || m.includes('mae');
+  const isRegression = isLowerBetterMetric(m);
 
   if (isRegression) {
-    if (score <= 3.0) return { level: 'high', color: '#00cc66', label: 'Cao', pct: 90, text: 'Sai số thấp (Cao)' };
-    if (score <= 6.0) return { level: 'medium', color: '#ffaa00', label: 'Vừa', pct: 60, text: 'Sai số trung bình (Vừa)' };
+    let good = 3.0;
+    let medium = 6.0;
+    if (m.includes('smape') || m.includes('mape')) [good, medium] = [10, 25];
+    if (m.includes('log_loss') || m.includes('binary_crossentropy') || m.includes('rmsle')) [good, medium] = [0.5, 1.0];
+    if (score <= good) return { level: 'high', color: '#00cc66', label: 'Cao', pct: 90, text: 'Sai số thấp (Cao)' };
+    if (score <= medium) return { level: 'medium', color: '#ffaa00', label: 'Vừa', pct: 60, text: 'Sai số trung bình (Vừa)' };
     return { level: 'low', color: '#ff4444', label: 'Thấp', pct: 30, text: 'Sai số cao (Thấp)' };
   }
 
@@ -522,7 +552,10 @@ export function getScoreLevel(score, metric = 'accuracy') {
 export function formatScore(score, metric = '') {
   if (score === null || score === undefined) return '—';
   const m = (metric || '').toLowerCase();
-  if (m.includes('rmse') || m.includes('mae')) {
+  if (m.includes('smape') || m.includes('mape')) {
+    return score.toFixed(2) + '%';
+  }
+  if (isLowerBetterMetric(m)) {
     return score.toFixed(3);
   }
   return (score * 100).toFixed(1) + '%';

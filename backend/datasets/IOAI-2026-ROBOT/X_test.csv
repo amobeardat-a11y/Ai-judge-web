@@ -1,0 +1,601 @@
+ID,robot_id,direction,robot_r,robot_c,carrying_obj,carrying_color,target_r,target_c,dist_r,dist_c,mission
+0,4,0,2,4,-1,-1,1,5,-1,1,place the grey ball next to the purple key
+1,3,0,3,4,5,3,1,4,-2,0,put the green ball beside the purple box
+2,0,1,5,3,-1,-1,3,4,-2,1,grab the green key
+3,3,1,4,6,-1,-1,2,2,-2,-4,move towards the red box
+4,0,2,1,6,-1,-1,4,3,3,-3,grab the red box
+5,1,3,6,1,-1,-1,1,6,-5,5,grab the blue ball
+6,3,3,2,4,5,3,3,4,1,0,put the green box next to the yellow ball
+7,1,2,5,1,-1,-1,3,3,-2,2,grab the purple key
+8,4,0,5,4,-1,-1,5,5,0,1,approach the yellow ball
+9,1,1,3,6,-1,-1,5,2,2,-4,move towards the blue key
+10,2,0,3,3,-1,-1,3,4,0,1,pick up the green key
+11,1,2,5,4,-1,-1,2,3,-3,-1,pick up the red box
+12,4,1,3,6,-1,-1,5,5,2,-1,grab the purple key
+13,2,1,6,4,-1,-1,6,6,0,2,move towards the purple box
+14,0,0,6,1,6,3,5,3,-1,2,place the blue box beside the green ball
+15,3,1,6,3,-1,-1,1,1,-5,-2,take the yellow box
+16,1,0,4,5,-1,-1,1,3,-3,-2,pick up the purple box
+17,5,0,6,4,-1,-1,5,5,-1,1,pick up the purple key
+18,2,0,2,4,-1,-1,1,5,-1,1,pick up the purple box
+19,5,2,3,4,-1,-1,6,4,3,0,grab the green ball
+20,3,2,5,1,-1,-1,1,5,-4,4,place the grey box beside the grey ball
+21,1,1,4,4,-1,-1,5,3,1,-1,put the purple box beside the red key
+22,2,3,2,3,-1,-1,1,2,-1,-1,take the blue key
+23,1,3,4,3,-1,-1,2,1,-2,-2,place the purple box beside the green box
+24,3,0,4,6,6,4,6,2,2,-4,place the blue box beside the green key
+25,4,3,4,5,-1,-1,3,6,-1,1,take the yellow key
+26,0,1,4,4,7,4,3,6,-1,2,put the yellow box next to the green ball
+27,0,2,6,3,-1,-1,3,5,-3,2,approach the grey box
+28,1,3,1,6,-1,-1,5,4,4,-2,go to the grey ball
+29,0,3,5,4,-1,-1,2,2,-3,-2,approach the purple ball
+30,0,0,4,2,-1,-1,5,2,1,0,take the yellow key
+31,4,1,1,6,-1,-1,2,4,1,-2,take the yellow key
+32,2,3,2,2,-1,-1,1,5,-1,3,move towards the grey ball
+33,2,1,5,3,-1,-1,2,1,-3,-2,grab the blue box
+34,5,1,6,5,-1,-1,3,3,-3,-2,go to the green box
+35,5,0,5,6,-1,-1,5,5,0,-1,move towards the blue ball
+36,3,1,1,4,-1,-1,5,4,4,0,approach the blue box
+37,0,1,3,3,-1,-1,5,6,2,3,pick up the yellow key
+38,5,1,2,1,5,3,1,4,-1,3,place the yellow ball next to the grey box
+39,5,2,4,6,7,4,1,3,-3,-3,put the red key next to the grey key
+40,4,1,6,6,-1,-1,3,1,-3,-5,place the red ball next to the red box
+41,0,3,5,2,-1,-1,4,1,-1,-1,place the grey box beside the red ball
+42,3,1,2,4,-1,-1,4,5,2,1,put the blue ball beside the yellow key
+43,5,1,1,4,5,5,5,3,4,-1,put the purple box beside the grey box
+44,0,0,4,5,-1,-1,1,6,-3,1,take the grey box
+45,3,3,1,2,-1,-1,1,5,0,3,grab the green ball
+46,4,1,2,1,5,3,1,6,-1,5,put the grey key next to the purple key
+47,2,3,2,3,-1,-1,6,3,4,0,put the grey box beside the green box
+48,0,2,2,1,6,1,3,2,1,1,place the yellow ball beside the green box
+49,1,2,2,4,-1,-1,5,3,3,-1,go to the green key
+50,3,0,4,6,-1,-1,6,4,2,-2,approach the purple box
+51,1,3,3,2,-1,-1,3,1,0,-1,pick up the grey key
+52,2,3,2,6,-1,-1,6,5,4,-1,pick up the red box
+53,2,0,3,6,-1,-1,3,5,0,-1,go to the grey ball
+54,1,3,1,3,-1,-1,3,3,2,0,take the yellow key
+55,3,1,4,2,-1,-1,1,4,-3,2,move towards the purple key
+56,3,3,5,5,-1,-1,2,3,-3,-2,take the red box
+57,2,1,5,4,-1,-1,3,2,-2,-2,go to the red box
+58,4,1,4,2,-1,-1,2,1,-2,-1,pick up the yellow box
+59,3,3,4,1,6,4,2,2,-2,1,place the yellow box beside the purple box
+60,1,3,3,5,-1,-1,4,6,1,1,pick up the yellow box
+61,3,2,5,2,-1,-1,1,2,-4,0,pick up the blue key
+62,4,2,2,1,7,1,3,2,1,1,place the red box beside the red key
+63,3,0,1,1,-1,-1,1,6,0,5,go to the blue ball
+64,5,1,4,4,7,1,1,3,-3,-1,place the blue key beside the grey box
+65,2,1,1,1,7,3,3,2,2,1,put the red key next to the purple box
+66,5,1,4,3,6,4,2,3,-2,0,place the grey box beside the grey box
+67,4,2,2,2,-1,-1,4,4,2,2,move towards the yellow key
+68,4,2,1,5,7,0,2,5,1,0,put the blue box beside the purple box
+69,0,2,1,4,-1,-1,4,5,3,1,move towards the red box
+70,3,3,1,5,7,2,2,6,1,1,place the blue key next to the purple ball
+71,3,1,3,1,-1,-1,6,2,3,1,pick up the red key
+72,5,3,5,3,-1,-1,4,4,-1,1,move towards the red key
+73,1,0,6,2,-1,-1,2,4,-4,2,grab the red ball
+74,4,0,6,2,-1,-1,5,6,-1,4,go to the blue box
+75,4,1,6,1,-1,-1,2,4,-4,3,place the grey ball next to the green ball
+76,2,2,3,4,7,3,3,1,0,-3,put the green key beside the red box
+77,0,3,6,4,-1,-1,1,4,-5,0,take the yellow key
+78,0,2,6,5,-1,-1,2,6,-4,1,approach the grey ball
+79,4,0,5,3,-1,-1,2,3,-3,0,grab the purple ball
+80,4,2,1,5,7,5,3,5,2,0,put the blue key next to the blue key
+81,2,3,6,5,-1,-1,5,6,-1,1,put the red ball next to the green ball
+82,0,0,1,3,-1,-1,6,3,5,0,put the red ball beside the red key
+83,1,1,5,6,-1,-1,1,6,-4,0,approach the yellow key
+84,4,1,4,4,-1,-1,2,5,-2,1,put the yellow box next to the red box
+85,5,0,6,6,-1,-1,5,1,-1,-5,put the green ball beside the yellow ball
+86,3,3,3,6,-1,-1,2,6,-1,0,place the purple box beside the green box
+87,0,3,2,5,-1,-1,5,5,3,0,grab the red ball
+88,3,3,4,1,-1,-1,1,6,-3,5,go to the green box
+89,0,0,5,6,5,0,6,3,1,-3,place the grey key next to the grey box
+90,3,2,1,1,-1,-1,3,5,2,4,place the purple key beside the yellow ball
+91,5,3,1,1,-1,-1,6,6,5,5,approach the purple ball
+92,1,1,1,3,6,2,1,4,0,1,put the blue box next to the grey ball
+93,5,1,6,1,-1,-1,4,1,-2,0,put the red box beside the red key
+94,4,3,3,4,-1,-1,4,2,1,-2,grab the green ball
+95,2,3,6,5,-1,-1,1,2,-5,-3,go to the green ball
+96,3,2,1,6,-1,-1,4,5,3,-1,move towards the blue key
+97,0,3,2,4,-1,-1,4,2,2,-2,approach the red ball
+98,3,3,4,2,-1,-1,2,6,-2,4,go to the red ball
+99,5,3,1,6,-1,-1,5,5,4,-1,grab the yellow key
+100,0,0,2,5,-1,-1,1,6,-1,1,put the green key beside the green key
+101,0,2,5,3,-1,-1,4,3,-1,0,go to the green box
+102,3,2,6,5,-1,-1,6,2,0,-3,move towards the yellow key
+103,0,3,1,5,-1,-1,3,4,2,-1,move towards the purple key
+104,5,2,3,3,-1,-1,1,3,-2,0,put the yellow box next to the green box
+105,2,0,2,5,-1,-1,6,5,4,0,approach the red box
+106,5,3,5,5,-1,-1,5,2,0,-3,pick up the blue box
+107,2,3,3,4,-1,-1,6,3,3,-1,approach the yellow key
+108,0,3,4,5,-1,-1,4,4,0,-1,approach the grey ball
+109,1,3,4,1,-1,-1,4,4,0,3,approach the yellow ball
+110,2,1,4,6,-1,-1,2,2,-2,-4,pick up the red ball
+111,0,2,3,5,-1,-1,2,6,-1,1,approach the blue key
+112,0,0,4,2,-1,-1,3,4,-1,2,grab the red ball
+113,2,0,5,4,-1,-1,3,3,-2,-1,grab the green key
+114,1,2,2,5,-1,-1,3,1,1,-4,take the yellow ball
+115,3,2,3,6,-1,-1,3,4,0,-2,go to the grey key
+116,0,3,3,6,-1,-1,1,6,-2,0,go to the grey box
+117,5,3,5,5,-1,-1,6,4,1,-1,take the blue box
+118,1,3,4,3,-1,-1,2,3,-2,0,go to the green box
+119,4,3,4,3,-1,-1,3,6,-1,3,pick up the red box
+120,0,3,2,2,-1,-1,5,3,3,1,grab the red box
+121,0,1,6,1,-1,-1,3,4,-3,3,move towards the yellow key
+122,1,1,2,2,-1,-1,6,4,4,2,place the green box next to the yellow box
+123,2,1,3,1,6,3,2,2,-1,1,place the yellow box next to the blue key
+124,1,1,4,4,6,5,2,6,-2,2,place the red key beside the green box
+125,5,0,2,1,-1,-1,1,4,-1,3,take the red box
+126,1,2,2,2,-1,-1,3,4,1,2,take the green key
+127,0,1,5,5,5,2,4,3,-1,-2,put the grey ball beside the grey key
+128,3,2,1,4,-1,-1,5,5,4,1,grab the grey box
+129,1,0,5,2,-1,-1,4,3,-1,1,approach the grey key
+130,1,1,6,2,-1,-1,2,2,-4,0,pick up the grey box
+131,3,1,4,4,-1,-1,6,5,2,1,go to the purple key
+132,0,2,4,4,-1,-1,4,1,0,-3,place the red ball next to the red ball
+133,0,2,3,5,-1,-1,3,2,0,-3,go to the yellow box
+134,2,0,1,6,-1,-1,3,6,2,0,place the blue ball next to the grey ball
+135,3,1,3,5,-1,-1,2,3,-1,-2,take the purple ball
+136,0,0,4,2,-1,-1,4,5,0,3,go to the grey key
+137,2,2,6,4,-1,-1,3,5,-3,1,pick up the red box
+138,2,3,3,5,7,5,1,5,-2,0,put the grey box next to the green box
+139,4,3,1,3,-1,-1,5,3,4,0,move towards the grey box
+140,0,1,3,5,-1,-1,3,2,0,-3,approach the purple ball
+141,1,2,6,2,-1,-1,1,2,-5,0,take the green key
+142,4,0,5,6,6,1,5,3,0,-3,place the red ball beside the blue key
+143,1,3,6,4,7,5,2,2,-4,-2,put the purple ball beside the green box
+144,5,3,2,3,7,4,5,6,3,3,place the green box beside the grey ball
+145,3,3,5,6,-1,-1,5,3,0,-3,approach the grey ball
+146,3,3,5,1,7,5,2,6,-3,5,put the purple ball next to the grey key
+147,5,2,5,5,-1,-1,3,5,-2,0,pick up the grey key
+148,5,2,4,5,-1,-1,6,5,2,0,put the yellow key beside the green ball
+149,1,0,4,1,-1,-1,2,4,-2,3,place the green ball beside the yellow key
+150,3,2,3,3,6,3,5,4,2,1,put the yellow box next to the grey ball
+151,2,2,3,4,-1,-1,4,4,1,0,move towards the blue key
+152,0,3,1,1,5,2,5,4,4,3,put the red box beside the blue ball
+153,3,2,4,3,-1,-1,2,3,-2,0,pick up the green key
+154,2,3,1,5,-1,-1,2,2,1,-3,take the green key
+155,3,0,5,4,6,0,4,1,-1,-3,place the purple key beside the blue key
+156,4,1,3,3,-1,-1,4,1,1,-2,approach the grey box
+157,0,0,6,3,-1,-1,5,2,-1,-1,place the blue box beside the grey box
+158,2,0,6,5,6,4,1,5,-5,0,put the green ball next to the grey ball
+159,1,0,5,3,-1,-1,5,5,0,2,approach the purple ball
+160,2,3,3,1,-1,-1,6,4,3,3,move towards the purple ball
+161,4,2,1,5,-1,-1,2,5,1,0,pick up the grey box
+162,5,0,1,3,-1,-1,1,2,0,-1,go to the purple box
+163,4,1,3,3,7,1,1,3,-2,0,put the yellow ball beside the green key
+164,3,1,2,3,-1,-1,5,6,3,3,move towards the red key
+165,5,2,4,4,-1,-1,3,5,-1,1,put the grey key beside the purple ball
+166,4,2,4,6,-1,-1,2,2,-2,-4,place the grey box next to the grey box
+167,5,2,5,4,-1,-1,2,2,-3,-2,go to the purple box
+168,1,0,2,4,-1,-1,6,5,4,1,place the blue box next to the blue box
+169,3,1,4,3,-1,-1,6,1,2,-2,move towards the green ball
+170,3,1,2,5,-1,-1,1,3,-1,-2,put the red box beside the grey box
+171,2,2,2,4,-1,-1,4,5,2,1,take the blue box
+172,4,1,1,4,-1,-1,6,2,5,-2,approach the purple key
+173,5,3,4,1,5,3,1,2,-3,1,place the yellow box beside the yellow box
+174,5,2,4,3,-1,-1,6,4,2,1,put the blue box next to the grey box
+175,4,2,3,6,-1,-1,4,4,1,-2,move towards the purple box
+176,2,0,2,5,7,1,6,1,4,-4,place the yellow ball next to the yellow box
+177,4,3,1,3,-1,-1,5,3,4,0,put the grey box beside the yellow key
+178,3,2,5,2,5,0,4,2,-1,0,put the purple box beside the purple box
+179,1,3,2,5,7,0,1,6,-1,1,place the blue box beside the green key
+180,1,3,5,6,6,0,2,1,-3,-5,place the purple ball beside the yellow key
+181,0,1,4,5,-1,-1,5,5,1,0,approach the green ball
+182,3,1,5,5,-1,-1,5,6,0,1,move towards the grey ball
+183,5,3,3,5,-1,-1,3,1,0,-4,move towards the grey key
+184,3,3,3,4,-1,-1,2,3,-1,-1,put the red ball next to the green box
+185,1,1,6,1,-1,-1,3,3,-3,2,put the grey key next to the red key
+186,5,1,1,3,7,1,4,5,3,2,put the blue box next to the yellow key
+187,0,1,3,3,-1,-1,1,3,-2,0,move towards the blue key
+188,0,0,6,6,-1,-1,3,1,-3,-5,approach the grey key
+189,3,0,5,4,-1,-1,5,5,0,1,grab the purple box
+190,5,3,1,5,-1,-1,5,1,4,-4,grab the purple box
+191,1,2,6,3,-1,-1,3,3,-3,0,pick up the yellow ball
+192,3,0,5,3,-1,-1,4,3,-1,0,approach the grey ball
+193,0,1,4,2,5,0,2,4,-2,2,put the yellow ball next to the purple ball
+194,3,1,6,2,-1,-1,1,5,-5,3,place the grey box beside the green ball
+195,1,2,5,1,5,1,6,3,1,2,place the blue key next to the grey ball
+196,5,2,3,1,6,0,5,2,2,1,put the green ball next to the blue box
+197,3,2,4,6,-1,-1,1,3,-3,-3,take the grey key
+198,5,2,5,3,7,0,4,3,-1,0,put the red ball beside the grey key
+199,2,1,1,2,-1,-1,1,4,0,2,go to the grey box
+200,4,2,1,6,-1,-1,3,6,2,0,move towards the blue key
+201,3,2,6,1,-1,-1,4,4,-2,3,place the green box next to the grey key
+202,2,1,6,6,-1,-1,4,6,-2,0,move towards the green key
+203,5,3,1,5,6,3,5,2,4,-3,put the yellow key next to the red key
+204,3,0,4,1,-1,-1,4,2,0,1,move towards the grey ball
+205,1,1,1,2,-1,-1,2,3,1,1,go to the grey box
+206,4,0,5,1,-1,-1,4,5,-1,4,approach the purple box
+207,3,0,4,3,-1,-1,5,1,1,-2,move towards the purple ball
+208,1,2,6,3,-1,-1,3,1,-3,-2,take the blue key
+209,1,2,2,2,-1,-1,4,3,2,1,move towards the blue ball
+210,2,0,2,4,-1,-1,2,2,0,-2,move towards the purple box
+211,1,2,1,5,-1,-1,5,6,4,1,place the green box next to the purple box
+212,5,2,4,4,-1,-1,1,1,-3,-3,approach the yellow ball
+213,4,1,3,1,5,2,1,6,-2,5,put the grey ball next to the blue ball
+214,3,1,2,2,5,2,4,2,2,0,put the blue ball beside the blue key
+215,2,2,6,4,-1,-1,3,1,-3,-3,put the yellow box next to the green key
+216,4,0,3,2,-1,-1,3,1,0,-1,go to the red box
+217,2,3,3,2,-1,-1,4,1,1,-1,take the purple box
+218,1,2,1,6,5,0,1,5,0,-1,place the green ball next to the red key
+219,0,1,1,3,-1,-1,4,2,3,-1,take the yellow ball
+220,0,0,1,4,7,4,1,5,0,1,put the purple ball beside the red ball
+221,2,3,4,1,7,5,1,2,-3,1,place the green key next to the grey box
+222,2,1,2,6,-1,-1,1,2,-1,-4,approach the red ball
+223,0,3,2,5,-1,-1,3,6,1,1,grab the grey box
+224,5,1,3,2,-1,-1,1,3,-2,1,grab the red box
+225,0,3,4,4,-1,-1,1,3,-3,-1,move towards the blue key
+226,5,1,5,5,-1,-1,4,2,-1,-3,approach the purple key
+227,5,1,5,2,-1,-1,1,1,-4,-1,move towards the blue key
+228,1,1,5,2,-1,-1,3,4,-2,2,place the red key beside the red key
+229,0,2,2,3,-1,-1,1,2,-1,-1,approach the yellow key
+230,5,1,2,3,-1,-1,2,2,0,-1,put the blue box next to the red ball
+231,5,1,3,3,-1,-1,5,4,2,1,move towards the green ball
+232,2,3,5,4,-1,-1,5,5,0,1,move towards the blue key
+233,3,1,2,3,-1,-1,5,3,3,0,put the grey ball beside the grey key
+234,2,2,6,5,-1,-1,2,3,-4,-2,move towards the purple box
+235,0,1,3,6,-1,-1,3,5,0,-1,grab the blue ball
+236,2,1,4,4,-1,-1,5,1,1,-3,take the grey key
+237,3,0,4,3,-1,-1,2,2,-2,-1,pick up the blue ball
+238,4,1,6,3,-1,-1,4,4,-2,1,take the blue ball
+239,2,2,6,2,-1,-1,6,6,0,4,go to the yellow box
+240,3,2,2,6,7,3,3,2,1,-4,place the yellow ball next to the green key
+241,0,0,3,4,-1,-1,6,6,3,2,move towards the purple box
+242,1,1,6,6,-1,-1,6,3,0,-3,pick up the green ball
+243,4,3,3,5,-1,-1,1,4,-2,-1,approach the yellow box
+244,3,1,6,5,-1,-1,5,6,-1,1,grab the purple box
+245,4,0,5,5,-1,-1,2,6,-3,1,take the blue key
+246,0,1,1,4,-1,-1,1,2,0,-2,place the purple key next to the red ball
+247,0,1,4,6,-1,-1,5,5,1,-1,move towards the blue key
+248,3,0,5,6,5,1,6,3,1,-3,put the blue key beside the purple key
+249,4,3,3,4,-1,-1,3,2,0,-2,go to the grey ball
+250,4,3,6,2,5,4,4,2,-2,0,place the purple key next to the blue ball
+251,0,2,2,4,-1,-1,6,1,4,-3,put the grey ball next to the red box
+252,4,3,4,1,-1,-1,4,6,0,5,take the red box
+253,1,1,2,3,-1,-1,1,4,-1,1,place the yellow ball beside the red key
+254,3,2,6,2,-1,-1,1,2,-5,0,place the blue ball next to the red box
+255,5,1,4,4,-1,-1,1,3,-3,-1,put the yellow box beside the yellow ball
+256,5,3,1,1,-1,-1,1,3,0,2,take the green box
+257,0,0,1,4,-1,-1,6,5,5,1,take the grey box
+258,5,0,1,1,-1,-1,1,2,0,1,take the green box
+259,4,0,4,4,-1,-1,6,1,2,-3,take the red box
+260,4,2,1,2,-1,-1,3,5,2,3,go to the green key
+261,2,2,3,5,-1,-1,3,2,0,-3,approach the green key
+262,3,3,1,6,-1,-1,4,5,3,-1,place the purple box beside the red box
+263,2,0,4,1,-1,-1,2,6,-2,5,grab the green key
+264,4,0,6,3,-1,-1,6,1,0,-2,approach the purple ball
+265,4,0,5,6,-1,-1,2,5,-3,-1,pick up the red key
+266,5,1,3,3,-1,-1,5,2,2,-1,pick up the red box
+267,3,3,5,3,-1,-1,2,5,-3,2,grab the purple ball
+268,1,0,5,1,5,4,5,6,0,5,place the green ball beside the blue ball
+269,0,0,3,3,-1,-1,1,3,-2,0,approach the green box
+270,2,3,1,4,-1,-1,1,5,0,1,place the blue ball next to the purple key
+271,1,2,6,4,-1,-1,6,3,0,-1,move towards the green key
+272,3,3,6,1,-1,-1,6,5,0,4,put the blue box next to the yellow box
+273,4,1,3,5,-1,-1,1,5,-2,0,go to the blue key
+274,5,3,6,3,-1,-1,4,2,-2,-1,pick up the grey ball
+275,2,1,5,3,-1,-1,6,1,1,-2,move towards the grey ball
+276,1,1,4,4,-1,-1,3,1,-1,-3,place the purple key beside the purple ball
+277,0,2,3,6,-1,-1,4,5,1,-1,go to the red key
+278,3,0,2,3,-1,-1,1,1,-1,-2,put the purple box beside the purple box
+279,5,3,3,1,-1,-1,1,4,-2,3,move towards the green box
+280,1,0,2,5,-1,-1,2,2,0,-3,approach the grey ball
+281,1,1,5,2,-1,-1,3,1,-2,-1,go to the green box
+282,2,1,4,3,5,0,5,5,1,2,place the red ball next to the blue key
+283,3,1,5,1,-1,-1,1,2,-4,1,pick up the grey key
+284,5,1,1,3,-1,-1,2,6,1,3,take the green ball
+285,4,3,2,1,-1,-1,6,6,4,5,pick up the grey key
+286,3,3,5,1,-1,-1,2,5,-3,4,put the red key beside the red key
+287,4,2,3,6,-1,-1,5,3,2,-3,approach the red ball
+288,4,2,1,6,-1,-1,4,4,3,-2,pick up the yellow ball
+289,5,0,6,2,-1,-1,5,6,-1,4,go to the grey key
+290,4,3,2,1,-1,-1,5,6,3,5,go to the purple ball
+291,0,3,6,2,-1,-1,6,1,0,-1,put the yellow box next to the red box
+292,1,0,6,4,-1,-1,3,3,-3,-1,pick up the yellow ball
+293,2,2,5,5,7,0,3,2,-2,-3,put the yellow ball beside the yellow key
+294,5,1,3,3,-1,-1,4,1,1,-2,put the red box next to the yellow box
+295,3,1,4,2,-1,-1,4,1,0,-1,grab the blue ball
+296,3,3,3,2,-1,-1,4,6,1,4,take the green key
+297,0,0,3,5,-1,-1,6,1,3,-4,go to the green ball
+298,2,3,2,4,6,2,6,5,4,1,put the purple ball beside the green box
+299,2,2,1,5,5,1,6,2,5,-3,place the yellow ball beside the green key
+300,2,1,1,4,-1,-1,3,3,2,-1,grab the grey key
+301,3,2,5,1,7,0,4,3,-1,2,put the green ball next to the blue ball
+302,0,1,2,3,-1,-1,2,2,0,-1,grab the red ball
+303,5,2,2,5,5,2,3,2,1,-3,place the yellow box next to the blue box
+304,1,0,1,3,-1,-1,4,2,3,-1,go to the purple box
+305,4,3,5,1,-1,-1,3,2,-2,1,go to the purple key
+306,1,2,2,1,-1,-1,5,2,3,1,approach the purple ball
+307,2,1,6,2,-1,-1,2,4,-4,2,grab the yellow ball
+308,3,2,2,2,-1,-1,2,5,0,3,approach the red key
+309,4,2,1,3,-1,-1,1,4,0,1,approach the green key
+310,5,0,5,1,-1,-1,2,2,-3,1,put the purple key beside the grey key
+311,4,0,1,1,6,0,6,5,5,4,place the green ball next to the green key
+312,3,2,6,6,-1,-1,5,6,-1,0,place the blue box next to the red ball
+313,4,1,5,2,-1,-1,6,2,1,0,approach the blue ball
+314,5,3,2,1,6,2,4,5,2,4,put the blue ball next to the purple box
+315,1,0,4,1,5,0,2,6,-2,5,put the purple box next to the blue ball
+316,3,2,6,4,-1,-1,6,6,0,2,move towards the green ball
+317,0,1,2,1,5,3,6,3,4,2,place the red box beside the grey key
+318,1,0,2,1,-1,-1,5,6,3,5,pick up the grey ball
+319,0,3,4,6,-1,-1,3,2,-1,-4,put the grey key beside the green ball
+320,4,1,3,5,-1,-1,6,5,3,0,go to the purple key
+321,2,2,6,5,-1,-1,1,1,-5,-4,pick up the purple key
+322,1,1,5,3,-1,-1,6,2,1,-1,move towards the red key
+323,2,1,2,5,-1,-1,1,2,-1,-3,approach the grey box
+324,2,3,4,3,-1,-1,2,4,-2,1,take the green box
+325,5,3,3,1,7,0,6,4,3,3,place the green ball beside the green box
+326,0,0,1,3,-1,-1,6,4,5,1,pick up the green ball
+327,2,3,2,4,-1,-1,2,2,0,-2,move towards the red ball
+328,2,1,3,2,-1,-1,4,3,1,1,pick up the grey ball
+329,4,2,4,4,5,2,3,5,-1,1,put the blue box beside the yellow ball
+330,0,1,3,4,-1,-1,5,2,2,-2,take the purple key
+331,3,2,3,4,-1,-1,1,4,-2,0,approach the grey key
+332,3,3,4,6,-1,-1,6,3,2,-3,go to the green box
+333,0,1,5,4,-1,-1,2,1,-3,-3,grab the blue box
+334,4,3,1,3,6,3,2,2,1,-1,place the yellow ball next to the red ball
+335,2,3,4,6,-1,-1,5,3,1,-3,go to the red ball
+336,5,0,1,4,-1,-1,5,5,4,1,approach the grey key
+337,0,1,3,4,-1,-1,6,6,3,2,approach the purple key
+338,5,2,1,5,-1,-1,4,4,3,-1,pick up the grey key
+339,5,3,4,1,-1,-1,2,6,-2,5,approach the grey ball
+340,4,0,4,2,-1,-1,2,1,-2,-1,approach the green key
+341,5,2,6,5,7,1,4,3,-2,-2,put the green key next to the green ball
+342,5,0,5,4,7,5,5,5,0,1,place the red box next to the grey key
+343,0,2,3,6,-1,-1,5,2,2,-4,put the purple ball beside the purple ball
+344,0,2,2,2,-1,-1,5,2,3,0,place the red box beside the red ball
+345,2,0,3,4,-1,-1,6,6,3,2,take the yellow ball
+346,5,0,1,5,-1,-1,5,5,4,0,go to the grey box
+347,5,2,6,1,-1,-1,1,3,-5,2,grab the red box
+348,2,2,2,1,-1,-1,3,1,1,0,take the yellow ball
+349,1,0,3,2,-1,-1,2,4,-1,2,pick up the grey box
+350,3,0,3,3,-1,-1,6,1,3,-2,approach the yellow key
+351,3,3,5,3,-1,-1,4,4,-1,1,take the red ball
+352,2,0,1,1,-1,-1,1,4,0,3,go to the grey ball
+353,4,1,6,5,-1,-1,4,1,-2,-4,grab the red box
+354,2,3,5,4,6,3,1,5,-4,1,place the yellow ball beside the red ball
+355,1,3,4,1,-1,-1,1,3,-3,2,go to the blue box
+356,1,2,3,2,-1,-1,1,5,-2,3,pick up the yellow box
+357,3,1,3,4,7,5,3,2,0,-2,place the yellow box next to the green ball
+358,1,1,4,4,-1,-1,4,3,0,-1,go to the grey ball
+359,0,2,1,6,5,0,4,5,3,-1,place the red key next to the purple ball
+360,1,1,2,4,-1,-1,5,5,3,1,take the purple ball
+361,1,0,3,3,-1,-1,6,1,3,-2,put the yellow key next to the grey ball
+362,3,0,1,2,6,1,1,5,0,3,put the red box beside the green ball
+363,4,3,6,2,-1,-1,6,1,0,-1,grab the purple ball
+364,4,2,3,2,-1,-1,4,6,1,4,go to the grey box
+365,3,0,2,1,-1,-1,2,2,0,1,go to the red ball
+366,2,2,2,2,6,5,2,6,0,4,put the purple box next to the purple ball
+367,0,3,5,6,-1,-1,5,4,0,-2,approach the yellow box
+368,3,3,3,6,-1,-1,4,4,1,-2,pick up the purple ball
+369,0,3,5,5,-1,-1,3,3,-2,-2,put the grey box beside the green key
+370,1,3,3,2,7,1,2,4,-1,2,place the red key next to the blue box
+371,1,0,5,6,-1,-1,6,3,1,-3,pick up the blue key
+372,5,0,2,4,-1,-1,6,5,4,1,approach the purple ball
+373,0,0,3,1,-1,-1,6,2,3,1,move towards the purple key
+374,0,0,1,5,-1,-1,5,5,4,0,go to the blue ball
+375,1,3,6,3,-1,-1,5,2,-1,-1,grab the purple box
+376,2,1,3,5,-1,-1,5,2,2,-3,grab the red ball
+377,2,3,5,4,7,4,4,2,-1,-2,put the grey ball next to the blue key
+378,5,0,2,2,-1,-1,6,2,4,0,go to the purple key
+379,3,1,4,3,-1,-1,4,5,0,2,put the green box beside the blue key
+380,2,0,1,1,-1,-1,6,2,5,1,place the grey ball beside the grey box
+381,2,3,6,6,-1,-1,5,1,-1,-5,go to the red ball
+382,2,1,3,2,-1,-1,6,2,3,0,take the purple key
+383,0,1,6,6,-1,-1,6,2,0,-4,move towards the purple ball
+384,4,0,6,2,-1,-1,6,1,0,-1,go to the red key
+385,0,1,5,5,-1,-1,5,1,0,-4,go to the purple box
+386,0,0,3,5,-1,-1,2,3,-1,-2,go to the grey box
+387,2,1,1,3,-1,-1,5,6,4,3,place the grey ball next to the red box
+388,3,1,4,1,-1,-1,5,6,1,5,grab the green ball
+389,4,1,1,2,-1,-1,5,1,4,-1,put the blue box next to the purple box
+390,3,1,1,3,-1,-1,3,6,2,3,go to the red key
+391,1,1,6,6,-1,-1,4,2,-2,-4,go to the purple box
+392,3,2,5,5,-1,-1,5,1,0,-4,go to the yellow key
+393,2,3,2,6,7,0,4,6,2,0,put the red box next to the purple key
+394,3,0,4,6,7,1,4,2,0,-4,put the green ball next to the purple ball
+395,0,3,1,6,5,3,4,2,3,-4,put the purple ball beside the purple key
+396,4,1,6,6,-1,-1,1,4,-5,-2,pick up the purple box
+397,1,0,2,5,-1,-1,5,2,3,-3,pick up the yellow ball
+398,4,1,5,1,-1,-1,4,4,-1,3,pick up the yellow ball
+399,1,3,4,3,-1,-1,5,2,1,-1,take the red ball
+400,2,0,6,5,-1,-1,6,3,0,-2,grab the red key
+401,3,2,1,4,-1,-1,2,5,1,1,grab the yellow box
+402,1,3,5,3,-1,-1,5,4,0,1,grab the yellow key
+403,5,3,1,3,-1,-1,3,1,2,-2,approach the grey key
+404,5,2,5,2,-1,-1,6,2,1,0,take the grey box
+405,3,2,5,4,5,4,6,2,1,-2,place the red key beside the red ball
+406,5,0,2,3,-1,-1,4,6,2,3,approach the yellow box
+407,3,0,3,2,-1,-1,5,3,2,1,grab the grey box
+408,1,1,2,2,-1,-1,1,6,-1,4,take the green box
+409,0,0,4,2,-1,-1,2,1,-2,-1,approach the grey ball
+410,2,3,2,4,-1,-1,5,4,3,0,move towards the grey ball
+411,1,2,4,6,-1,-1,4,1,0,-5,go to the blue box
+412,2,2,3,4,-1,-1,3,1,0,-3,take the purple box
+413,3,1,5,4,-1,-1,3,3,-2,-1,grab the blue box
+414,2,0,3,6,-1,-1,4,5,1,-1,take the grey ball
+415,5,1,4,3,7,5,5,2,1,-1,put the grey key next to the blue box
+416,5,3,2,4,-1,-1,3,5,1,1,move towards the purple ball
+417,1,3,2,1,-1,-1,4,1,2,0,take the yellow ball
+418,4,1,3,2,7,2,5,2,2,0,put the green ball next to the yellow ball
+419,4,0,1,3,-1,-1,1,6,0,3,put the yellow key next to the blue ball
+420,3,0,2,6,-1,-1,3,2,1,-4,go to the green ball
+421,1,3,5,1,-1,-1,4,2,-1,1,take the grey key
+422,2,2,3,6,5,0,1,2,-2,-4,put the green ball next to the grey box
+423,0,1,3,1,5,5,1,3,-2,2,place the yellow key next to the grey box
+424,1,0,3,2,-1,-1,3,6,0,4,go to the yellow ball
+425,5,1,6,2,-1,-1,2,1,-4,-1,take the blue box
+426,5,1,1,1,-1,-1,5,1,4,0,move towards the blue box
+427,1,1,4,3,-1,-1,5,4,1,1,take the green ball
+428,3,2,2,6,-1,-1,5,3,3,-3,move towards the red box
+429,1,2,5,2,-1,-1,1,3,-4,1,take the blue ball
+430,3,0,1,5,6,2,1,1,0,-4,place the blue ball next to the blue key
+431,5,1,1,4,-1,-1,1,2,0,-2,grab the yellow key
+432,3,0,3,4,-1,-1,3,3,0,-1,move towards the grey key
+433,5,1,6,6,-1,-1,2,4,-4,-2,grab the red ball
+434,4,0,3,5,-1,-1,4,2,1,-3,put the red box beside the purple box
+435,0,1,5,4,-1,-1,5,3,0,-1,approach the yellow key
+436,3,0,6,4,-1,-1,6,3,0,-1,take the red ball
+437,4,1,5,5,-1,-1,6,4,1,-1,move towards the grey box
+438,1,1,6,1,-1,-1,5,5,-1,4,go to the green ball
+439,0,2,3,5,-1,-1,6,2,3,-3,approach the blue box
+440,1,1,3,5,-1,-1,1,6,-2,1,grab the blue ball
+441,4,1,2,6,-1,-1,2,4,0,-2,move towards the blue key
+442,2,3,4,4,-1,-1,1,1,-3,-3,go to the yellow box
+443,2,0,3,5,7,5,3,2,0,-3,put the grey key beside the grey ball
+444,3,1,5,3,-1,-1,6,2,1,-1,go to the grey key
+445,4,0,4,4,7,4,3,1,-1,-3,put the grey key beside the red box
+446,3,3,3,1,-1,-1,1,4,-2,3,approach the yellow key
+447,5,0,5,1,-1,-1,2,5,-3,4,place the yellow key next to the purple box
+448,4,3,1,3,-1,-1,4,4,3,1,approach the purple box
+449,0,3,3,2,-1,-1,6,3,3,1,pick up the purple key
+450,4,0,6,5,-1,-1,3,3,-3,-2,pick up the red key
+451,0,0,1,2,-1,-1,6,5,5,3,approach the purple box
+452,4,0,4,5,-1,-1,6,3,2,-2,approach the blue box
+453,1,3,5,3,-1,-1,2,6,-3,3,grab the red ball
+454,2,1,1,5,-1,-1,6,4,5,-1,take the grey ball
+455,2,0,3,6,7,4,2,2,-1,-4,place the red key beside the grey box
+456,4,3,6,2,-1,-1,3,1,-3,-1,approach the red key
+457,1,0,3,4,-1,-1,2,2,-1,-2,approach the blue box
+458,0,1,2,5,-1,-1,1,5,-1,0,take the green key
+459,1,0,6,6,6,1,1,6,-5,0,place the red ball beside the yellow ball
+460,5,1,6,4,7,5,1,4,-5,0,put the grey ball next to the yellow ball
+461,3,0,2,1,-1,-1,1,3,-1,2,go to the green ball
+462,5,3,1,1,-1,-1,4,2,3,1,move towards the red ball
+463,4,2,3,1,-1,-1,4,1,1,0,go to the green key
+464,2,0,1,1,-1,-1,3,3,2,2,put the purple ball beside the grey ball
+465,4,2,4,3,-1,-1,2,4,-2,1,pick up the yellow key
+466,3,3,1,2,-1,-1,1,6,0,4,take the grey box
+467,4,1,5,4,-1,-1,3,4,-2,0,grab the yellow key
+468,1,3,6,4,-1,-1,1,3,-5,-1,pick up the green box
+469,3,0,2,4,-1,-1,4,6,2,2,move towards the yellow box
+470,0,1,2,6,-1,-1,6,3,4,-3,go to the grey box
+471,3,2,1,3,-1,-1,4,4,3,1,grab the green ball
+472,5,2,2,1,7,2,4,4,2,3,place the grey key next to the red key
+473,1,1,3,5,-1,-1,5,6,2,1,move towards the purple box
+474,1,3,4,3,-1,-1,3,4,-1,1,go to the purple ball
+475,4,3,4,5,-1,-1,5,5,1,0,approach the purple key
+476,0,1,1,3,-1,-1,6,2,5,-1,pick up the yellow box
+477,5,0,2,6,-1,-1,6,2,4,-4,take the green box
+478,4,1,1,6,-1,-1,3,5,2,-1,grab the purple key
+479,2,2,1,1,-1,-1,6,2,5,1,go to the grey ball
+480,0,3,1,5,-1,-1,2,3,1,-2,move towards the yellow key
+481,0,0,5,2,-1,-1,4,6,-1,4,go to the red box
+482,3,3,6,1,-1,-1,5,5,-1,4,take the purple box
+483,5,2,5,6,7,0,5,5,0,-1,place the green ball beside the blue ball
+484,3,2,1,1,5,4,4,3,3,2,place the yellow box beside the blue ball
+485,3,1,1,4,5,3,3,4,2,0,place the red key next to the grey box
+486,2,1,3,4,-1,-1,4,5,1,1,put the green ball beside the red ball
+487,0,0,5,2,-1,-1,6,1,1,-1,grab the green box
+488,1,3,6,1,-1,-1,3,2,-3,1,go to the purple ball
+489,5,3,2,1,-1,-1,4,1,2,0,approach the green box
+490,0,2,4,5,-1,-1,1,3,-3,-2,take the red box
+491,4,3,1,2,-1,-1,3,6,2,4,place the blue box next to the yellow key
+492,5,0,4,2,-1,-1,6,2,2,0,go to the blue ball
+493,5,2,2,2,-1,-1,3,1,1,-1,take the purple key
+494,5,2,6,2,6,1,6,3,0,1,place the grey key beside the grey key
+495,3,3,1,1,-1,-1,3,3,2,2,move towards the yellow box
+496,0,2,2,6,-1,-1,3,4,1,-2,grab the red key
+497,0,0,5,2,-1,-1,5,6,0,4,take the purple box
+498,2,3,5,1,5,5,3,5,-2,4,place the grey ball beside the blue box
+499,5,3,1,4,7,0,6,1,5,-3,place the green key next to the blue key
+500,1,0,4,4,-1,-1,1,4,-3,0,take the green box
+501,1,0,6,3,-1,-1,2,6,-4,3,put the grey key beside the blue key
+502,5,1,5,5,-1,-1,2,2,-3,-3,go to the grey ball
+503,1,2,4,3,-1,-1,1,6,-3,3,move towards the yellow key
+504,2,2,3,2,-1,-1,6,6,3,4,place the blue box next to the green ball
+505,0,2,6,5,-1,-1,6,1,0,-4,grab the blue ball
+506,5,3,6,5,-1,-1,4,3,-2,-2,place the blue box next to the blue key
+507,3,0,3,2,-1,-1,3,3,0,1,go to the red ball
+508,1,0,3,3,5,3,1,5,-2,2,place the grey key beside the yellow box
+509,5,3,2,3,-1,-1,2,6,0,3,take the blue box
+510,4,1,2,1,-1,-1,6,4,4,3,move towards the purple ball
+511,4,1,6,4,-1,-1,2,2,-4,-2,go to the blue box
+512,3,2,1,5,-1,-1,5,2,4,-3,go to the grey key
+513,5,1,1,5,-1,-1,6,6,5,1,grab the blue key
+514,2,3,1,4,-1,-1,6,2,5,-2,put the green key beside the yellow key
+515,1,3,3,2,-1,-1,5,4,2,2,pick up the grey key
+516,4,0,3,6,-1,-1,3,2,0,-4,place the yellow box next to the blue ball
+517,4,2,2,5,-1,-1,3,2,1,-3,pick up the purple key
+518,0,1,5,3,-1,-1,5,5,0,2,place the grey ball beside the yellow box
+519,4,3,4,5,-1,-1,3,5,-1,0,grab the green ball
+520,3,0,4,3,-1,-1,5,5,1,2,grab the red ball
+521,0,2,1,5,-1,-1,5,4,4,-1,grab the yellow key
+522,2,3,3,6,7,4,4,4,1,-2,put the blue box beside the yellow ball
+523,3,3,6,1,-1,-1,4,5,-2,4,put the yellow ball beside the red box
+524,0,2,1,2,6,3,3,4,2,2,put the grey ball beside the red ball
+525,5,3,3,1,-1,-1,4,4,1,3,go to the red box
+526,2,1,3,5,-1,-1,2,3,-1,-2,go to the grey ball
+527,5,2,4,5,-1,-1,1,6,-3,1,move towards the blue ball
+528,3,1,4,6,-1,-1,1,2,-3,-4,take the blue ball
+529,5,3,3,2,-1,-1,5,5,2,3,approach the grey ball
+530,2,2,4,1,-1,-1,1,6,-3,5,approach the blue key
+531,4,3,3,6,-1,-1,4,3,1,-3,take the green box
+532,0,1,6,4,6,4,5,2,-1,-2,put the grey key beside the blue box
+533,2,1,5,3,-1,-1,1,1,-4,-2,approach the red box
+534,3,3,5,5,-1,-1,5,6,0,1,put the grey ball beside the red ball
+535,5,2,4,4,-1,-1,1,2,-3,-2,place the green ball beside the purple ball
+536,5,2,4,2,-1,-1,2,6,-2,4,take the blue box
+537,2,3,4,5,-1,-1,2,2,-2,-3,place the grey key beside the grey box
+538,1,3,3,4,-1,-1,6,1,3,-3,move towards the grey ball
+539,1,2,1,4,-1,-1,4,4,3,0,grab the purple ball
+540,5,3,4,2,-1,-1,5,3,1,1,go to the purple ball
+541,0,3,5,5,-1,-1,3,5,-2,0,pick up the purple ball
+542,5,1,3,6,-1,-1,3,2,0,-4,take the grey box
+543,2,3,2,4,-1,-1,4,4,2,0,pick up the green key
+544,3,2,5,4,-1,-1,1,4,-4,0,move towards the green ball
+545,3,2,3,1,-1,-1,2,3,-1,2,place the purple ball beside the blue ball
+546,0,0,5,5,-1,-1,1,5,-4,0,move towards the grey box
+547,5,2,1,4,-1,-1,5,2,4,-2,grab the grey ball
+548,5,2,3,6,-1,-1,3,4,0,-2,pick up the yellow key
+549,1,1,3,2,7,0,4,1,1,-1,put the blue key beside the purple key
+550,4,0,6,1,-1,-1,3,5,-3,4,go to the green box
+551,2,0,4,1,6,2,5,5,1,4,place the red key next to the yellow box
+552,4,3,2,6,-1,-1,1,3,-1,-3,take the purple ball
+553,2,3,4,4,-1,-1,6,4,2,0,go to the grey box
+554,3,2,6,1,-1,-1,5,4,-1,3,place the purple box beside the grey ball
+555,5,1,3,6,-1,-1,5,5,2,-1,pick up the blue ball
+556,0,0,5,6,-1,-1,6,2,1,-4,take the green box
+557,1,1,1,6,5,2,4,4,3,-2,place the purple ball next to the green box
+558,1,2,2,1,-1,-1,2,5,0,4,move towards the red ball
+559,3,3,1,3,-1,-1,2,5,1,2,take the green ball
+560,0,2,3,4,-1,-1,3,3,0,-1,approach the purple ball
+561,0,2,2,3,-1,-1,6,6,4,3,grab the red key
+562,5,3,2,5,7,5,1,5,-1,0,put the purple ball next to the blue key
+563,3,1,3,1,-1,-1,1,5,-2,4,go to the blue key
+564,1,2,1,2,7,0,3,4,2,2,put the green ball beside the green ball
+565,5,2,1,4,-1,-1,1,5,0,1,take the yellow box
+566,2,0,6,6,-1,-1,3,3,-3,-3,go to the purple box
+567,0,2,4,4,5,4,5,2,1,-2,place the blue key beside the green key
+568,5,0,1,2,-1,-1,3,2,2,0,take the green ball
+569,4,1,2,3,-1,-1,3,5,1,2,move towards the yellow box
+570,5,0,2,1,-1,-1,3,2,1,1,move towards the yellow key
+571,1,0,3,1,-1,-1,1,2,-2,1,grab the purple box
+572,0,2,3,6,-1,-1,1,3,-2,-3,grab the red key
+573,0,2,2,1,-1,-1,4,5,2,4,grab the purple key
+574,5,0,6,1,7,2,3,5,-3,4,put the purple ball next to the purple box
+575,1,2,6,3,-1,-1,6,2,0,-1,take the yellow key
+576,4,3,1,2,-1,-1,3,2,2,0,place the grey ball beside the blue box
+577,0,3,4,1,-1,-1,5,1,1,0,place the grey box beside the grey ball
+578,5,0,3,2,-1,-1,4,5,1,3,grab the green box
+579,1,3,6,1,-1,-1,2,6,-4,5,pick up the purple box
+580,4,1,5,4,-1,-1,6,3,1,-1,move towards the green box
+581,4,0,6,1,-1,-1,2,2,-4,1,go to the yellow ball
+582,5,2,6,6,-1,-1,5,6,-1,0,pick up the green key
+583,0,1,6,2,-1,-1,6,6,0,4,move towards the red key
+584,2,3,5,3,5,1,2,5,-3,2,place the blue box next to the blue key
+585,2,0,2,6,-1,-1,6,1,4,-5,take the yellow box
+586,1,3,6,5,-1,-1,3,5,-3,0,approach the red ball
+587,1,0,2,3,-1,-1,4,3,2,0,pick up the blue ball
+588,3,2,6,5,-1,-1,1,3,-5,-2,approach the yellow box
+589,5,2,5,6,-1,-1,3,2,-2,-4,grab the grey ball
+590,0,2,4,3,-1,-1,5,5,1,2,pick up the green key
+591,4,3,5,5,7,4,4,6,-1,1,place the red key next to the blue ball
+592,5,1,1,4,-1,-1,1,1,0,-3,go to the red box
+593,1,0,5,4,-1,-1,3,6,-2,2,pick up the yellow ball
+594,0,0,5,5,-1,-1,2,3,-3,-2,approach the red box
+595,5,2,6,3,6,0,2,6,-4,3,place the grey box next to the yellow key
+596,3,0,5,6,-1,-1,4,2,-1,-4,take the blue key
+597,1,0,5,3,-1,-1,2,6,-3,3,place the blue box beside the purple ball
+598,5,3,6,4,-1,-1,5,5,-1,1,move towards the blue box
+599,5,3,5,6,-1,-1,6,2,1,-4,take the grey ball

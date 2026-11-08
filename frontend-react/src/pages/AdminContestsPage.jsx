@@ -133,8 +133,10 @@ export default function AdminContestsPage() {
       const payload = {
         name: name.trim(),
         description: description.trim(),
-        start_time: startTime,
-        end_time: endTime,
+        // datetime-local là giờ trên máy người dùng; gửi ISO UTC để backend
+        // không hiểu nhầm giờ địa phương thành UTC.
+        start_time: new Date(startTime).toISOString(),
+        end_time: new Date(endTime).toISOString(),
         is_public: isPublic,
         problem_codes: selectedCodes
       };

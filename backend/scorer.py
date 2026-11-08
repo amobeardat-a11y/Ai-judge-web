@@ -7,6 +7,7 @@ import io
 import math
 import random
 import hashlib
+import ast
 from typing import List, Tuple, Dict, Any, Optional
 
 
@@ -62,16 +63,19 @@ def _is_float(val: str) -> bool:
 
 
 COMMON_METADATA_HEADERS = {
-    "id", "index", "stt", "no", "passengerid", "row", "row_id", "key",
+    "id", "index", "stt", "no", "passengerid", "row", "row_id", "rowid", "key",
     "prediction", "predictions", "pred", "preds", "output", "result",
-    "target", "targets", "label", "labels", "y", "y_true", "y_pred"
+    "target", "targets", "label", "labels", "y", "y_true", "y_pred",
+    "query_id", "queryid", "image_filename", "imagefilename", "image_id", "imageid",
+    "filename", "sample_id", "sampleid", "file"
 }
 
 COMMON_TARGET_HEADERS = {
     "survived", "species", "outcome", "medv", "price", "price_billion",
     "is_fraud", "sentiment", "class", "category", "value", "charges",
     "stroke", "churn", "medhouseval", "diagnosis", "exited", "bmi",
-    "salary", "sales", "revenue", "loss", "cost", "total", "score"
+    "salary", "sales", "revenue", "loss", "cost", "total", "score",
+    "position", "pieces_order", "winter_id", "valence", "ban_dich", "tieng_viet"
 }
 
 ALL_COMMON_HEADERS = COMMON_METADATA_HEADERS | COMMON_TARGET_HEADERS
@@ -91,8 +95,20 @@ def _detect_header(rows: List[List[str]], expected_len: Optional[int] = None) ->
     # Nếu biết trước số dòng mong đợi:
     if expected_len is not None:
         if n_rows == expected_len + 1:
-            # Có chính xác thêm 1 dòng -> Dòng đầu là header
-            return True
+            # Chỉ bỏ dòng đầu khi có bằng chứng đó thực sự là header. Trước đây
+            # mọi file dư đúng 1 prediction đều bị âm thầm bỏ dòng đầu và chấp nhận.
+            r0_raw = [c.lower().strip() for c in row0]
+            normalized_headers = {h.replace("_", "").replace("-", "") for h in ALL_COMMON_HEADERS}
+            if any(
+                c in ALL_COMMON_HEADERS or c.replace("_", "").replace("-", "") in normalized_headers
+                for c in r0_raw
+            ):
+                return True
+            if len(rows) > 1:
+                row1 = rows[1]
+                if not all(_is_float(c) for c in row0) and all(_is_float(c) for c in row1):
+                    return True
+            return False
         if n_rows == expected_len:
             # Số dòng khớp chính xác -> Thông thường dòng đầu là data
             # Chỉ coi là header nếu có 2 cột trở lên và chứa ID/Index rõ ràng
@@ -106,7 +122,7 @@ def _detect_header(rows: List[List[str]], expected_len: Optional[int] = None) ->
     r0_lower = [c.lower().replace("_", "").replace("-", "").strip() for c in row0]
 
     # Nếu dòng đầu có cột ID/Index hoặc từ khóa metadata thuần túy
-    if any(c in COMMON_METADATA_HEADERS for c in r0_lower):
+    if any(c in COMMON_METADATA_HEADERS or c.endswith("id") or "filename" in c for c in r0_lower):
         return True
 
     if len(rows) > 1:
@@ -158,11 +174,23 @@ def extract_prediction_values(
     # Tìm index của cột dự đoán
     target_col_idx = 0
     if header and len(header) >= 2:
-        # Tìm cột không phải ID
-        id_names = {"id", "index", "stt", "no", "passengerid", "row"}
+        def _is_id_column(col_str: str) -> bool:
+            c = col_str.lower().strip()
+            c_clean = c.replace("_", "").replace("-", "")
+            id_keywords = {
+                "id", "index", "stt", "no", "passengerid", "row", "rowid", "key",
+                "queryid", "sampleid", "imageid", "filename", "imagefilename", "image", "file"
+            }
+            return (
+                c_clean in id_keywords
+                or c.endswith("_id")
+                or (c_clean.endswith("id") and not c_clean.endswith("valid"))
+                or "filename" in c
+            )
+
         pred_candidates = []
         for idx, col_name in enumerate(header):
-            if col_name.lower() not in id_names:
+            if not _is_id_column(col_name):
                 pred_candidates.append(idx)
         if pred_candidates:
             # Chọn cột candidate đầu tiên (thường là cột 1 trong `id,target`)
@@ -212,7 +240,10 @@ def _get_public_indices(n_total: int, public_ratio: float, seed: int) -> List[in
     rng = random.Random(seed)
     indices = list(range(n_total))
     rng.shuffle(indices)
-    n_public = max(1, int(n_total * public_ratio))
+    if n_total <= 1:
+        return indices
+    # Luôn chừa ít nhất 1 dòng cho private split.
+    n_public = max(1, min(n_total - 1, int(n_total * public_ratio)))
     return sorted(indices[:n_public])
 
 
@@ -572,6 +603,282 @@ def token_f1(preds: List[str], truth: List[str]) -> float:
     return sum(f1_list) / len(f1_list) if f1_list else 0.0
 
 
+# ─── Speech-to-Text & NLP Distance Metrics ──────────────────────────────────
+def _levenshtein_distance(seq1: list, seq2: list) -> int:
+    """Khoảng cách Levenshtein giữa hai dãy (từ hoặc ký tự)."""
+    m, n = len(seq1), len(seq2)
+    if m == 0:
+        return n
+    if n == 0:
+        return m
+    dp = list(range(n + 1))
+    for i in range(1, m + 1):
+        prev = dp[0]
+        dp[0] = i
+        for j in range(1, n + 1):
+            temp = dp[j]
+            if seq1[i - 1] == seq2[j - 1]:
+                dp[j] = prev
+            else:
+                dp[j] = 1 + min(prev, dp[j], dp[j - 1])
+            prev = temp
+    return dp[n]
+
+
+def wer(preds: List[str], truth: List[str]) -> float:
+    """Word Error Rate (WER) cho Speech-to-Text và nhận diện giọng nói (ASR).
+    Càng thấp càng tốt (0.0 là hoàn hảo).
+    """
+    if not preds or len(preds) != len(truth):
+        return 1.0
+    rates = []
+    for p, g in zip(preds, truth):
+        p_words = str(p).strip().lower().split()
+        g_words = str(g).strip().lower().split()
+        if not g_words:
+            rates.append(0.0 if not p_words else 1.0)
+            continue
+        dist = _levenshtein_distance(p_words, g_words)
+        rates.append(dist / len(g_words))
+    return float(sum(rates) / len(rates)) if rates else 0.0
+
+
+def cer(preds: List[str], truth: List[str]) -> float:
+    """Character Error Rate (CER) cho OCR và Speech-to-Text.
+    Càng thấp càng tốt (0.0 là hoàn hảo).
+    """
+    if not preds or len(preds) != len(truth):
+        return 1.0
+    rates = []
+    for p, g in zip(preds, truth):
+        p_chars = list(str(p).strip().lower())
+        g_chars = list(str(g).strip().lower())
+        if not g_chars:
+            rates.append(0.0 if not p_chars else 1.0)
+            continue
+        dist = _levenshtein_distance(p_chars, g_chars)
+        rates.append(dist / len(g_chars))
+    return float(sum(rates) / len(rates)) if rates else 0.0
+
+
+# ─── Computer Vision: Image Segmentation (RLE) ──────────────────────────────
+def _parse_rle(rle_str: str) -> List[Tuple[int, int]]:
+    """Parse Run-Length Encoding string thành danh sách sorted intervals (start, end).
+    Ví dụ: '1 3 10 5' -> [(1, 3), (10, 14)].
+    """
+    s = str(rle_str).strip()
+    if not s or s.lower() in ("nan", "none", "null", ""):
+        return []
+    parts = s.split()
+    if len(parts) % 2 != 0:
+        parts = parts[:len(parts) - 1]
+    intervals = []
+    for i in range(0, len(parts), 2):
+        try:
+            start = int(float(parts[i]))
+            length = int(float(parts[i + 1]))
+            if length > 0:
+                intervals.append((start, start + length - 1))
+        except (ValueError, TypeError):
+            continue
+    intervals.sort(key=lambda x: x[0])
+    merged: List[Tuple[int, int]] = []
+    for start, end in intervals:
+        if not merged or start > merged[-1][1]:
+            merged.append((start, end))
+        else:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+    return merged
+
+
+def _interval_intersection(list1: List[Tuple[int, int]], list2: List[Tuple[int, int]]) -> int:
+    """Tính số điểm ảnh giao giữa hai tập khoảng RLE trong O(N + M)."""
+    i = 0
+    j = 0
+    total_inter = 0
+    while i < len(list1) and j < len(list2):
+        s1, e1 = list1[i]
+        s2, e2 = list2[j]
+        overlap = max(0, min(e1, e2) - max(s1, s2) + 1)
+        total_inter += overlap
+        if e1 < e2:
+            i += 1
+        else:
+            j += 1
+    return total_inter
+
+
+def rle_dice(preds: List[str], truth: List[str]) -> float:
+    """Dice Coefficient cho Image Segmentation chuẩn Kaggle (dùng mã hóa RLE).
+    Dice = 2 * |P ∩ G| / (|P| + |G|). Giá trị thuộc [0.0, 1.0].
+    """
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    scores = []
+    for p, g in zip(preds, truth):
+        p_ints = _parse_rle(p)
+        g_ints = _parse_rle(g)
+        p_len = sum(e - s + 1 for s, e in p_ints)
+        g_len = sum(e - s + 1 for s, e in g_ints)
+        if p_len == 0 and g_len == 0:
+            scores.append(1.0)
+            continue
+        if p_len == 0 or g_len == 0:
+            scores.append(0.0)
+            continue
+        inter = _interval_intersection(p_ints, g_ints)
+        dice = (2.0 * inter) / (p_len + g_len)
+        scores.append(dice)
+    return float(sum(scores) / len(scores)) if scores else 0.0
+
+
+def rle_iou(preds: List[str], truth: List[str]) -> float:
+    """IoU / Jaccard Index cho Image Segmentation (dùng mã hóa RLE).
+    IoU = |P ∩ G| / |P ∪ G|. Giá trị thuộc [0.0, 1.0].
+    """
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    scores = []
+    for p, g in zip(preds, truth):
+        p_ints = _parse_rle(p)
+        g_ints = _parse_rle(g)
+        p_len = sum(e - s + 1 for s, e in p_ints)
+        g_len = sum(e - s + 1 for s, e in g_ints)
+        if p_len == 0 and g_len == 0:
+            scores.append(1.0)
+            continue
+        if p_len == 0 or g_len == 0:
+            scores.append(0.0)
+            continue
+        inter = _interval_intersection(p_ints, g_ints)
+        union = p_len + g_len - inter
+        scores.append(inter / union if union > 0 else 0.0)
+    return float(sum(scores) / len(scores)) if scores else 0.0
+
+
+# ─── Computer Vision: Object Detection (Bounding Boxes) ─────────────────────
+def _parse_boxes(box_str: str) -> List[Tuple[float, float, float, float, float]]:
+    """Parse bounding boxes từ chuỗi.
+    Mỗi box trả về tuple (confidence, xmin, ymin, xmax, ymax).
+    Hỗ trợ cả format 5 số (conf xmin ymin xmax ymax) và 4 số (xmin ymin xmax ymax, conf default 1.0).
+    """
+    s = str(box_str).strip()
+    if not s or s.lower() in ("nan", "none", "null", ""):
+        return []
+    tokens = s.split()
+    numbers = []
+    for t in tokens:
+        try:
+            numbers.append(float(t))
+        except (ValueError, TypeError):
+            continue
+    boxes = []
+    if len(numbers) % 5 == 0 and len(numbers) >= 5:
+        for i in range(0, len(numbers), 5):
+            conf, x1, y1, x2, y2 = numbers[i:i+5]
+            boxes.append((conf, min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)))
+    elif len(numbers) % 4 == 0 and len(numbers) >= 4:
+        for i in range(0, len(numbers), 4):
+            x1, y1, x2, y2 = numbers[i:i+4]
+            boxes.append((1.0, min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)))
+    return boxes
+
+
+def _box_iou(b1: Tuple[float, float, float, float, float], b2: Tuple[float, float, float, float, float]) -> float:
+    """Tính Intersection over Union (IoU) giữa 2 bounding boxes."""
+    _, x1a, y1a, x2a, y2a = b1
+    _, x1b, y1b, x2b, y2b = b2
+    inter_w = max(0.0, min(x2a, x2b) - max(x1a, x1b))
+    inter_h = max(0.0, min(y2a, y2b) - max(y1a, y1b))
+    inter = inter_w * inter_h
+    if inter <= 0.0:
+        return 0.0
+    area_a = max(0.0, x2a - x1a) * max(0.0, y2a - y1a)
+    area_b = max(0.0, x2b - x1b) * max(0.0, y2b - y1b)
+    union = area_a + area_b - inter
+    return inter / union if union > 0.0 else 0.0
+
+
+def box_iou_score(preds: List[str], truth: List[str]) -> float:
+    """Mean Box IoU giữa predicted boxes và ground truth boxes."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    scores = []
+    for p, g in zip(preds, truth):
+        p_boxes = _parse_boxes(p)
+        g_boxes = _parse_boxes(g)
+        if not p_boxes and not g_boxes:
+            scores.append(1.0)
+            continue
+        if not p_boxes or not g_boxes:
+            scores.append(0.0)
+            continue
+        gt_ious = []
+        for gb in g_boxes:
+            best_iou = max((_box_iou(pb, gb) for pb in p_boxes), default=0.0)
+            gt_ious.append(best_iou)
+        scores.append(sum(gt_ious) / len(gt_ious))
+    return float(sum(scores) / len(scores)) if scores else 0.0
+
+
+def map50_score(preds: List[str], truth: List[str], iou_threshold: float = 0.5) -> float:
+    """Mean Average Precision tại ngưỡng IoU = 0.50 (chuẩn PASCAL VOC / Kaggle Detection)."""
+    if not preds or len(preds) != len(truth):
+        return 0.0
+    image_aps = []
+    for p, g in zip(preds, truth):
+        p_boxes = sorted(_parse_boxes(p), key=lambda x: x[0], reverse=True)
+        g_boxes = _parse_boxes(g)
+        if not p_boxes and not g_boxes:
+            image_aps.append(1.0)
+            continue
+        if not g_boxes or not p_boxes:
+            image_aps.append(0.0)
+            continue
+
+        matched_gt = set()
+        tp = [0] * len(p_boxes)
+        fp = [0] * len(p_boxes)
+
+        for i, pb in enumerate(p_boxes):
+            best_iou = 0.0
+            best_gt_idx = -1
+            for j, gb in enumerate(g_boxes):
+                if j in matched_gt:
+                    continue
+                iou = _box_iou(pb, gb)
+                if iou > best_iou:
+                    best_iou = iou
+                    best_gt_idx = j
+            if best_iou >= iou_threshold and best_gt_idx >= 0:
+                tp[i] = 1
+                matched_gt.add(best_gt_idx)
+            else:
+                fp[i] = 1
+
+        cum_tp = 0
+        cum_fp = 0
+        precisions = []
+        recalls = []
+        n_gt = len(g_boxes)
+        for t_val, f_val in zip(tp, fp):
+            cum_tp += t_val
+            cum_fp += f_val
+            p_val = cum_tp / (cum_tp + cum_fp)
+            r_val = cum_tp / n_gt
+            precisions.append(p_val)
+            recalls.append(r_val)
+
+        # 11-point interpolated AP (PASCAL VOC standard)
+        ap = 0.0
+        for r_thresh in [i / 10.0 for i in range(11)]:
+            prec_at_r = [precisions[k] for k in range(len(recalls)) if recalls[k] >= r_thresh]
+            ap += (max(prec_at_r) if prec_at_r else 0.0) / 11.0
+        image_aps.append(ap)
+
+    return float(sum(image_aps) / len(image_aps)) if image_aps else 0.0
+
+
 # Metric Registry: (function, higher_is_better, max_val)
 METRICS: Dict[str, Tuple[Any, bool, Any]] = {
     # ── Classification ──
@@ -608,7 +915,135 @@ METRICS: Dict[str, Tuple[Any, bool, Any]] = {
     "bleu":                (bleu_1,              True,  1.0),
     "bleu_1":              (bleu_1,              True,  1.0),
     "token_f1":            (token_f1,            True,  1.0),
+    "wer":                 (wer,                 False, None),
+    "word_error_rate":     (wer,                 False, None),
+    "cer":                 (cer,                 False, None),
+    "char_error_rate":     (cer,                 False, None),
+
+    # ── Computer Vision: Object Detection ──
+    "map50":               (map50_score,         True,  1.0),
+    "map_0.5":             (map50_score,         True,  1.0),
+    "map":                 (map50_score,         True,  1.0),
+    "iou":                 (box_iou_score,       True,  1.0),
+    "box_iou":             (box_iou_score,       True,  1.0),
+
+    # ── Computer Vision: Image Segmentation ──
+    "dice":                (rle_dice,            True,  1.0),
+    "dice_coefficient":    (rle_dice,            True,  1.0),
+    "rle_dice":            (rle_dice,            True,  1.0),
+    "rle_iou":             (rle_iou,             True,  1.0),
+    "jaccard":             (rle_iou,             True,  1.0),
 }
+
+
+def normalize_metric_key(metric: str) -> str:
+    return (metric or "").lower().replace("-", "_").replace(" ", "_")
+
+
+def metric_higher_is_better(metric: str, custom_higher_is_better: bool = True) -> bool:
+    """Trả về chiều tối ưu của metric dùng chung cho scorer và leaderboard."""
+    metric_key = normalize_metric_key(metric)
+    if metric_key == "custom_python":
+        return bool(custom_higher_is_better)
+    spec = METRICS.get(metric_key)
+    if spec is None:
+        raise ValueError(f"Metric không được hỗ trợ: {metric}")
+    return bool(spec[1])
+
+
+_SAFE_CUSTOM_IMPORTS = {"math", "statistics", "numpy", "sklearn.metrics"}
+_BANNED_CUSTOM_NAMES = {
+    "eval", "exec", "open", "compile", "input", "globals", "locals", "vars",
+    "getattr", "setattr", "delattr", "__import__", "breakpoint", "help", "dir",
+}
+_BANNED_CUSTOM_NODES = (
+    ast.ClassDef, ast.AsyncFunctionDef, ast.Lambda, ast.While, ast.For, ast.AsyncFor,
+    ast.With, ast.AsyncWith, ast.Try, ast.Raise, ast.Global, ast.Nonlocal, ast.Delete,
+    ast.Yield, ast.YieldFrom, ast.Await,
+)
+
+
+def _validate_custom_metric_tree(code: str) -> ast.Module:
+    if not code or not code.strip():
+        raise ValueError("Custom metric cần định nghĩa hàm compute_score(y_true, y_pred).")
+    try:
+        tree = ast.parse(code, mode="exec")
+    except SyntaxError as exc:
+        raise ValueError(f"Custom metric không hợp lệ: {exc.msg} (dòng {exc.lineno}).") from exc
+
+    functions = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
+    if len(functions) != 1 or functions[0].name != "compute_score":
+        raise ValueError("Custom metric phải có đúng một hàm compute_score(y_true, y_pred).")
+    if len(functions[0].args.args) != 2:
+        raise ValueError("compute_score phải nhận đúng hai tham số: y_true và y_pred.")
+
+    for node in ast.walk(tree):
+        if isinstance(node, _BANNED_CUSTOM_NODES):
+            raise ValueError(f"Custom metric không cho phép cú pháp {type(node).__name__}.")
+        if isinstance(node, ast.Name) and (node.id in _BANNED_CUSTOM_NAMES or node.id.startswith("__")):
+            raise ValueError(f"Custom metric không cho phép tên '{node.id}'.")
+        if isinstance(node, ast.Attribute) and node.attr.startswith("_"):
+            raise ValueError("Custom metric không cho phép truy cập thuộc tính nội bộ.")
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name not in _SAFE_CUSTOM_IMPORTS:
+                    raise ValueError(f"Custom metric không cho phép import '{alias.name}'.")
+        if isinstance(node, ast.ImportFrom):
+            if not node.module or node.module not in _SAFE_CUSTOM_IMPORTS:
+                raise ValueError(f"Custom metric không cho phép import từ '{node.module}'.")
+    return tree
+
+
+def validate_custom_metric_code(code: str) -> None:
+    """Validate sớm khi admin lưu cấu hình metric."""
+    _validate_custom_metric_tree(code)
+
+
+def _safe_custom_import(name, globals=None, locals=None, fromlist=(), level=0):
+    # Cho phép các import nội bộ do numpy/sklearn tự thực hiện sau khi module
+    # gốc đã vượt qua AST whitelist; code người dùng vẫn chỉ import được tên
+    # chính xác trong _SAFE_CUSTOM_IMPORTS.
+    if name not in _SAFE_CUSTOM_IMPORTS and not name.startswith(("numpy.", "sklearn.")):
+        raise ImportError(f"Import '{name}' không được phép trong custom metric.")
+    return __import__(name, globals, locals, fromlist, level)
+
+
+def _run_custom_metric(code: str, preds: List[str], truth: List[str]) -> float:
+    tree = _validate_custom_metric_tree(code)
+    safe_builtins = {
+        "__import__": _safe_custom_import,
+        "abs": abs,
+        "all": all,
+        "any": any,
+        "bool": bool,
+        "enumerate": enumerate,
+        "float": float,
+        "int": int,
+        "len": len,
+        "list": list,
+        "max": max,
+        "min": min,
+        "range": range,
+        "round": round,
+        "set": set,
+        "str": str,
+        "sum": sum,
+        "tuple": tuple,
+        "zip": zip,
+    }
+    namespace: Dict[str, Any] = {"__builtins__": safe_builtins}
+    exec(compile(tree, "<custom_metric>", "exec"), namespace, namespace)
+    compute_score = namespace.get("compute_score")
+    if not callable(compute_score):
+        raise ValueError("Không tìm thấy hàm compute_score trong custom metric.")
+
+    # UI cam kết y_true/y_pred là mảng 1 chiều; numpy giúp code admin ngắn gọn,
+    # nhưng vẫn giữ nguyên chuỗi để metric tự quyết định ép kiểu.
+    import numpy as np
+    result = float(compute_score(np.asarray(truth), np.asarray(preds)))
+    if not math.isfinite(result):
+        raise ValueError("Custom metric phải trả về một số hữu hạn.")
+    return result
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -624,11 +1059,13 @@ def score_submission(
     user_id: int,
     problem_id: int = 0,
     is_contest: bool = False,
+    custom_metric_code: str = "",
+    custom_higher_is_better: bool = True,
 ) -> dict:
     """
     Chấm 1 bài nộp với quy trình kiểm tra cấu trúc chặt chẽ và thông báo lỗi rõ ràng.
-    - is_contest=True: seed dựa trên submission_id + user_id (chống brute-force / dò test).
-    - is_contest=False: seed cố định theo problem_id (luyện tập bài tập: cùng file nộp luôn ra điểm giống hệt nhau).
+    Public/private split cố định theo problem_id để mọi thí sinh và mọi lượt nộp
+    được chấm trên cùng một tập, bảo đảm leaderboard có thể so sánh công bằng.
     """
     try:
         # 1. Parse CSV ground truth và submission
@@ -662,7 +1099,7 @@ def score_submission(
             }
 
         # 5. Kiểm tra kiểu dữ liệu cho bài toán Regression / AUC
-        metric_key = metric.lower().replace("-", "_").replace(" ", "_")
+        metric_key = normalize_metric_key(metric)
         if metric_key in ("rmse", "mae", "auc", "auc_roc"):
             for idx, val in enumerate(preds, start=1):
                 try:
@@ -676,10 +1113,7 @@ def score_submission(
 
         # 6. Chia tập Public (30%) & Private (70%)
         n_total = n_truth
-        if is_contest:
-            seed = _get_seed(submission_id, user_id)
-        else:
-            seed = _get_seed(problem_id, 0)
+        seed = _get_seed(problem_id, 0)
 
         pub_idx  = _get_public_indices(n_total, public_ratio, seed)
         priv_idx = _get_private_indices(n_total, public_ratio, seed)
@@ -690,10 +1124,28 @@ def score_submission(
         priv_truth = [truth[i] for i in priv_idx]
 
         # 7. Tính toán metric
-        fn, higher_is_better, _ = METRICS.get(metric_key, (accuracy, True, 1.0))
+        if metric_key == "custom_python":
+            higher_is_better = bool(custom_higher_is_better)
+            pub_score = _run_custom_metric(custom_metric_code, pub_preds, pub_truth)
+            priv_score = _run_custom_metric(custom_metric_code, priv_preds, priv_truth)
+        else:
+            spec = METRICS.get(metric_key)
+            if spec is None:
+                return {
+                    "status": "error",
+                    "error": f"Metric '{metric}' chưa được hệ thống hỗ trợ.",
+                    "public_score": None,
+                }
+            fn, higher_is_better, _ = spec
+            pub_score = fn(pub_preds, pub_truth)
+            priv_score = fn(priv_preds, priv_truth)
 
-        pub_score  = fn(pub_preds, pub_truth)
-        priv_score = fn(priv_preds, priv_truth)
+        if not math.isfinite(pub_score) or not math.isfinite(priv_score):
+            return {
+                "status": "error",
+                "error": f"Metric '{metric}' trả về giá trị không hữu hạn. Vui lòng kiểm tra dữ liệu dự đoán.",
+                "public_score": None,
+            }
 
         return {
             "public_score":  round(pub_score, 6),
@@ -713,23 +1165,23 @@ def determine_verdict(
     public_score: float,
     metric: str,
     ac_threshold: float,
+    higher_is_better: Optional[bool] = None,
 ) -> str:
     """Xác định đánh giá trạng thái hoàn thành."""
-    metric_key = metric.lower().replace("-", "_").replace(" ", "_")
-    _, higher_is_better, _ = METRICS.get(metric_key, (None, True, None))
+    if higher_is_better is None:
+        higher_is_better = metric_higher_is_better(metric)
 
     if higher_is_better:
-        if public_score >= 0.80:
+        if public_score >= ac_threshold:
             return "high"
-        elif public_score >= 0.50:
+        elif public_score >= ac_threshold * 0.625:
             return "medium"
         else:
             return "low"
     else:
-        # Lower is better (RMSE/MAE)
-        if public_score <= 3.0:
+        if public_score <= ac_threshold:
             return "high"
-        elif public_score <= 6.0:
+        elif public_score <= ac_threshold * 2.0:
             return "medium"
         else:
             return "low"

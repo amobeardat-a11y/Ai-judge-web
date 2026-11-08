@@ -20,10 +20,58 @@ from scorer import (
     extract_prediction_values,
     extract_ground_truth_values,
     determine_verdict,
+    metric_higher_is_better,
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATASET_DIR = BASE_DIR / "datasets"
+
+
+def test_contest_split_is_fixed_per_problem():
+    truth = "label\n" + "\n".join(str(i % 2) for i in range(20))
+    preds = "prediction\n" + "\n".join(
+        str(i % 2) if i < 10 else str((i + 1) % 2) for i in range(20)
+    )
+    scores = {
+        score_submission(preds, truth, "accuracy", 0.3, sid, uid, 99, True)["public_score"]
+        for sid, uid in ((1, 1), (2, 1), (3, 9), (50, 22))
+    }
+    assert len(scores) == 1
+
+
+def test_custom_metric_runs_and_unknown_metric_fails_closed():
+    code = "def compute_score(y_true, y_pred):\n    return float((y_true == y_pred).mean())"
+    result = score_submission(
+        "prediction\n0\n1\n0\n1",
+        "label\n0\n1\n1\n1",
+        "custom_python",
+        0.5,
+        1,
+        1,
+        1,
+        False,
+        custom_metric_code=code,
+        custom_higher_is_better=True,
+    )
+    assert result["status"] == "ok"
+    assert 0.0 <= result["public_score"] <= 1.0
+
+    unknown = score_submission("0\n1", "0\n1", "not_a_metric", 0.5, 1, 1, 1)
+    assert unknown["status"] == "error"
+
+
+def test_threshold_and_metric_direction_are_respected():
+    assert determine_verdict(0.7, "accuracy", 0.95) == "medium"
+    assert determine_verdict(0.7, "accuracy", 0.6) == "high"
+    assert determine_verdict(4.0, "rmse", 3.0) == "medium"
+    assert metric_higher_is_better("smape") is False
+    assert metric_higher_is_better("log_loss") is False
+
+
+def test_extra_prediction_row_is_not_silently_treated_as_header():
+    result = score_submission("9\n0\n1", "label\n0\n1", "accuracy", 0.5, 1, 1, 1)
+    assert result["status"] == "error"
+    assert "Số dòng không khớp" in result["error"]
 
 
 class TestMetricsCalculation:

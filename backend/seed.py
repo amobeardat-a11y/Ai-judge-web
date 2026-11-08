@@ -201,6 +201,26 @@ Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, R
         except Exception as e:
             db.rollback()
             print(f"[!] Khong the bo sung bai kho: {e}")
+
+        # Bổ sung các bài thi IOAI 2024 nếu có repo trong scratch/ (idempotent)
+        try:
+            from ioai_problems import ensure_ioai_problems
+            added_ioai = ensure_ioai_problems(db, dataset_dir)
+            if added_ioai:
+                print(f"[+] Da bo sung {len(added_ioai)} bai IOAI 2024: {added_ioai}")
+        except Exception as e:
+            db.rollback()
+            print(f"[!] Khong the bo sung bai IOAI 2024: {e}")
+
+        # Bổ sung các bài thi Olympic AI Việt Nam (OLP'AI 2026, OLP'AI 2025, VOAI 2025)
+        try:
+            from vn_olympiad_problems import ensure_vn_olympiad_problems
+            added_vn = ensure_vn_olympiad_problems(db, dataset_dir)
+            if added_vn:
+                print(f"[+] Da bo sung {len(added_vn)} bai Olympic AI Viet Nam: {added_vn}")
+        except Exception as e:
+            db.rollback()
+            print(f"[!] Khong the bo sung bai Olympic AI Viet Nam: {e}")
         return
 
     print("[+] Dang khoi tao du lieu mau va tai dataset cho AI Judge...")
@@ -738,6 +758,26 @@ Thí sinh tự huấn luyện mô hình Machine Learning (Logistic Regression, R
         db.rollback()
         print(f"[!] Khong the them bai kho: {e}")
 
+    # 6. Thêm các bài thi IOAI 2024 (On-Site Round)
+    try:
+        from ioai_problems import ensure_ioai_problems
+        added_ioai = ensure_ioai_problems(db, dataset_dir)
+        if added_ioai:
+            print(f"[+] Da them {len(added_ioai)} bai IOAI 2024: {added_ioai}")
+    except Exception as e:
+        db.rollback()
+        print(f"[!] Khong the them bai IOAI 2024: {e}")
+
+    # 7. Thêm các bài thi Olympic AI Việt Nam (OLP'AI 2026, OLP'AI 2025, VOAI 2025)
+    try:
+        from vn_olympiad_problems import ensure_vn_olympiad_problems
+        added_vn = ensure_vn_olympiad_problems(db, dataset_dir)
+        if added_vn:
+            print(f"[+] Da them {len(added_vn)} bai Olympic AI Viet Nam: {added_vn}")
+    except Exception as e:
+        db.rollback()
+        print(f"[!] Khong the them bai Olympic AI Viet Nam: {e}")
+
     print("[+] Da tao xong toan bo cac bai tap AI, contest va blog hoan thien!")
 
 
@@ -745,7 +785,7 @@ if __name__ == "__main__":
     import sys
     sys.path.insert(0, str(Path(__file__).parent))
     from main import SessionLocal
-    data_dir = Path(__file__).parent / "dataset"
+    data_dir = Path(__file__).parent / "datasets"
     up_dir = Path(__file__).parent / "uploads"
     s = SessionLocal()
     try:

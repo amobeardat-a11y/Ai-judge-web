@@ -14,9 +14,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from pathlib import Path
-from typing import Optional, List, Dict
+from typing import Optional, List, Dict, Literal
 import time
 import re
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import (
@@ -33,8 +34,14 @@ from sqlalchemy import create_engine, func, and_, text, case
 from sqlalchemy.orm import Session, sessionmaker, joinedload
 
 from models import Base, User, Problem, Submission, Contest, ContestProblem, Blog
-from scorer import score_submission, determine_verdict
+from scorer import (
+    score_submission,
+    determine_verdict,
+    metric_higher_is_better,
+    validate_custom_metric_code,
+)
 from seed import seed_database
+from ai_chat import ChatError, ChatService, SlidingWindowRateLimiter
 
 # ─── Config ───────────────────────────────────────────────────────────────────
 BASE_DIR      = Path(__file__).resolve().parent
@@ -104,6 +111,17 @@ def reset_failed_logins(client_ip: str):
 _ttl_cache: Dict[str, tuple] = {}
 _CACHE_TTL_SECONDS = 30.0
 
+# Khóa theo (user, problem) để quota/cooldown không bị vượt qua bởi các request
+# đồng thời trong cùng process. PostgreSQL còn được bảo vệ thêm bằng row lock.
+_submission_locks: Dict[tuple, threading.Lock] = {}
+_submission_locks_guard = threading.Lock()
+
+
+def _get_submission_lock(user_id: int, problem_id: int) -> threading.Lock:
+    key = (user_id, problem_id)
+    with _submission_locks_guard:
+        return _submission_locks.setdefault(key, threading.Lock())
+
 def _cache_get(key: str):
     entry = _ttl_cache.get(key)
     if entry and (time.time() - entry[0]) < _CACHE_TTL_SECONDS:
@@ -112,6 +130,38 @@ def _cache_get(key: str):
 
 def _cache_set(key: str, value):
     _ttl_cache[key] = (time.time(), value)
+
+
+def _parse_utc_datetime(value: str) -> datetime:
+    """Parse ISO-8601 và chuẩn hóa về UTC-naive để tương thích schema hiện tại."""
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is not None:
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    # API cũ có thể gửi naive; quy ước rõ ràng đó là UTC.
+    return parsed
+
+
+def _utc_iso(value: Optional[datetime]) -> Optional[str]:
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    else:
+        value = value.astimezone(timezone.utc)
+    return value.isoformat().replace("+00:00", "Z")
+
+
+def _validate_metric_configuration(
+    metric: str,
+    custom_metric_code: str = "",
+    custom_higher_is_better: bool = True,
+) -> None:
+    try:
+        metric_higher_is_better(metric, custom_higher_is_better)
+        if (metric or "").lower().replace("-", "_").replace(" ", "_") == "custom_python":
+            validate_custom_metric_code(custom_metric_code)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 # ─── Security: Phát hiện secret key mặc định (nguy hiểm ở production) ─────────
 _IS_PRODUCTION = os.getenv("DATABASE_URL", "").startswith("postgresql")
@@ -302,6 +352,10 @@ class TokenOut(BaseModel):
     username: str
     is_admin: bool
 
+class AIChatIn(BaseModel):
+    message: str
+    model_config = ConfigDict(extra="forbid")
+
 class ProblemOut(BaseModel):
     id: int
     code: str
@@ -443,6 +497,35 @@ def me(user: User = Depends(auth_required)):
     return {"id": user.id, "username": user.username, "email": user.email, "is_admin": user.is_admin}
 
 
+_ai_chat_service: Optional[ChatService] = None
+_ai_chat_service_lock = threading.Lock()
+_ai_chat_rate_limiter = SlidingWindowRateLimiter()
+
+def get_ai_chat_service() -> ChatService:
+    """Lazily construct providers so the rest of the site works without AI keys."""
+    global _ai_chat_service
+    if _ai_chat_service is None:
+        with _ai_chat_service_lock:
+            if _ai_chat_service is None:
+                _ai_chat_service = ChatService()
+    return _ai_chat_service
+
+
+@app.post("/api/ai/chat", tags=["ai-chat"])
+async def ai_chat(request: Request, data: AIChatIn, user: User = Depends(auth_required)):
+    """Stateless coding assistant: system prompt plus this request only."""
+    client_ip = request.client.host if request.client else "unknown"
+    try:
+        _ai_chat_rate_limiter.check(f"{user.id}:{client_ip}")
+        return await get_ai_chat_service().ask(data.message)
+    except ChatError as exc:
+        detail = {"message": str(exc), "attempts": exc.attempts}
+        raise HTTPException(status_code=exc.status_code, detail=detail) from exc
+    except ValueError as exc:
+        # Invalid free-only configuration; never expose provider keys or internals.
+        raise HTTPException(status_code=503, detail={"message": "Cấu hình chatbot không hợp lệ; vui lòng liên hệ quản trị viên.", "attempts": []}) from exc
+
+
 # ─── Health & Root ────────────────────────────────────────────────────────────
 @app.get("/", tags=["general"])
 def root():
@@ -479,24 +562,24 @@ def top_users(response: Response, db: Session = Depends(get_db)):
         return cached
 
     # 1 aggregate query thay vì 1 + 2U query (JOIN + GROUP BY + CASE WHEN)
-    ac_case = func.sum(
-        case(
-            (Submission.status.in_(["accepted", "high", "medium"]), 1),
-            else_=0,
-        )
-    ).label("solved")
+    # Một bài chỉ được tính solved một lần; nộp lặp lại không được tăng hạng.
+    solved_case = case(
+        (Submission.status.in_(["accepted", "ac", "high"]), Submission.problem_id),
+        else_=None,
+    )
+    solved_count = func.count(func.distinct(solved_case)).label("solved")
 
     rows = (
         db.query(
             User.username,
             User.is_admin,
             func.count(Submission.id).label("submissions"),
-            ac_case,
+            solved_count,
         )
         .outerjoin(Submission, Submission.user_id == User.id)
         .filter(User.is_active == True)
         .group_by(User.id, User.username, User.is_admin)
-        .order_by(ac_case.desc(), func.count(Submission.id).desc())
+        .order_by(solved_count.desc(), func.count(Submission.id).desc())
         .limit(10)
         .all()
     )
@@ -753,7 +836,12 @@ def get_problem(
     token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    p = db.query(Problem).filter(Problem.code == code).first()
+    clean_code = code.strip()
+    p = db.query(Problem).filter(
+        (Problem.code == clean_code) |
+        (Problem.code == clean_code.replace(" ", "-")) |
+        (Problem.code == clean_code.replace("-", " "))
+    ).first()
     if not p or not p.is_active:
         raise HTTPException(404, "Không tìm thấy bài tập")
     
@@ -778,6 +866,7 @@ def get_problem(
                 .filter(
                     ContestProblem.contest_id == contest_id,
                     ContestProblem.problem_id == p.id,
+                    Contest.is_public == True,
                     Contest.start_time <= now
                 )
                 .first()
@@ -790,6 +879,7 @@ def get_problem(
                 .join(Contest, ContestProblem.contest_id == Contest.id)
                 .filter(
                     ContestProblem.problem_id == p.id,
+                    Contest.is_public == True,
                     Contest.start_time <= now
                 )
                 .first()
@@ -797,7 +887,11 @@ def get_problem(
             if not has_valid_contest:
                 raise HTTPException(403, "Bài tập này đang ở chế độ riêng tư hoặc thuộc kỳ thi chưa bắt đầu.")
 
-    return ProblemOut.model_validate(p)
+    result = ProblemOut.model_validate(p)
+    if not is_admin:
+        # Custom scoring logic is an admin-only implementation detail.
+        result.custom_metric_code = ""
+    return result
 
 
 def _resolve_dataset_path(file_path_str: str) -> Path:
@@ -831,7 +925,12 @@ def download_dataset(
     token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    p = db.query(Problem).filter(Problem.code == code).first()
+    clean_code = code.strip()
+    p = db.query(Problem).filter(
+        (Problem.code == clean_code) |
+        (Problem.code == clean_code.replace(" ", "-")) |
+        (Problem.code == clean_code.replace("-", " "))
+    ).first()
     if not p:
         raise HTTPException(404, "Không tìm thấy bài tập")
 
@@ -852,6 +951,7 @@ def download_dataset(
             .join(ContestProblem, Contest.id == ContestProblem.contest_id)
             .filter(
                 ContestProblem.problem_id == p.id,
+                Contest.is_public == True,
                 Contest.start_time > now
             )
             .first()
@@ -866,6 +966,7 @@ def download_dataset(
                 .join(ContestProblem, Contest.id == ContestProblem.contest_id)
                 .filter(
                     ContestProblem.problem_id == p.id,
+                    Contest.is_public == True,
                     Contest.start_time <= now
                 )
                 .first()
@@ -1042,6 +1143,8 @@ async def submit(
         contest = db.query(Contest).filter(Contest.id == contest_id).first()
         if not contest:
             raise HTTPException(404, "Không tìm thấy kỳ thi này.")
+        if not contest.is_public and not user.is_admin:
+            raise HTTPException(403, "Kỳ thi này đang ở chế độ riêng tư.")
         in_contest = db.query(ContestProblem).filter(
             ContestProblem.contest_id == contest.id,
             ContestProblem.problem_id == problem.id
@@ -1058,29 +1161,6 @@ async def submit(
     # Private problem check: only submittable in contest or by admin
     if not problem.is_public and not user.is_admin and not contest:
         raise HTTPException(403, "Bài tập này đang ở chế độ Private. Bạn chỉ có thể nộp bài trong khuôn khổ Kỳ thi (Contest).")
-
-    # Check daily limit
-    today_count = _count_today_submissions(db, user.id, problem.id)
-    if today_count >= problem.max_submissions_per_day:
-        raise HTTPException(429, f"Bạn đã đạt giới hạn {problem.max_submissions_per_day} lần nộp hôm nay cho bài này.")
-
-    # Check cooldown between submissions (chống spam click / tool tự động)
-    if SUBMISSION_COOLDOWN_SECONDS > 0 and not user.is_admin:
-        last_sub = db.query(Submission).filter(
-            Submission.user_id == user.id
-        ).order_by(Submission.id.desc()).first()
-        if last_sub and last_sub.created_at:
-            now = datetime.now(timezone.utc).replace(tzinfo=None)
-            created = last_sub.created_at
-            if created.tzinfo is not None:
-                created = created.replace(tzinfo=None)
-            elapsed = (now - created).total_seconds()
-            if elapsed < SUBMISSION_COOLDOWN_SECONDS:
-                wait_sec = max(1, int(SUBMISSION_COOLDOWN_SECONDS - elapsed))
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Thao tác quá nhanh! Vui lòng chờ {wait_sec}s nữa trước khi nộp bài tiếp."
-                )
 
     # Get submission content with size limit
     if file:
@@ -1103,15 +1183,47 @@ async def submit(
 
     answer_text = answer_path.read_text(encoding="utf-8")
 
-    # Create submission record
-    submission = Submission(
-        user_id=user.id,
-        problem_id=problem.id,
-        contest_id=contest.id if contest else None,
-        description=(description or "").strip()[:255],
-        status="scoring"
-    )
-    db.add(submission); db.commit(); db.refresh(submission)
+    # Quota/cooldown và insert phải là một critical section. Nếu kiểm tra trước
+    # await đọc file, hai request đồng thời có thể cùng vượt qua giới hạn.
+    submission_lock = _get_submission_lock(user.id, problem.id)
+    await asyncio.to_thread(submission_lock.acquire)
+    try:
+        if db.bind.dialect.name != "sqlite":
+            db.query(User).filter(User.id == user.id).with_for_update().one()
+
+        today_count = _count_today_submissions(db, user.id, problem.id)
+        if today_count >= problem.max_submissions_per_day:
+            raise HTTPException(429, f"Bạn đã đạt giới hạn {problem.max_submissions_per_day} lần nộp hôm nay cho bài này.")
+
+        if SUBMISSION_COOLDOWN_SECONDS > 0 and not user.is_admin:
+            last_sub = db.query(Submission).filter(
+                Submission.user_id == user.id
+            ).order_by(Submission.id.desc()).first()
+            if last_sub and last_sub.created_at:
+                now = datetime.now(timezone.utc).replace(tzinfo=None)
+                created = last_sub.created_at
+                if created.tzinfo is not None:
+                    created = created.replace(tzinfo=None)
+                elapsed = (now - created).total_seconds()
+                if elapsed < SUBMISSION_COOLDOWN_SECONDS:
+                    wait_sec = max(1, int(SUBMISSION_COOLDOWN_SECONDS - elapsed))
+                    raise HTTPException(
+                        status_code=429,
+                        detail=f"Thao tác quá nhanh! Vui lòng chờ {wait_sec}s nữa trước khi nộp bài tiếp."
+                    )
+
+        submission = Submission(
+            user_id=user.id,
+            problem_id=problem.id,
+            contest_id=contest.id if contest else None,
+            description=(description or "").strip()[:255],
+            status="scoring"
+        )
+        db.add(submission)
+        db.commit()
+        db.refresh(submission)
+    finally:
+        submission_lock.release()
 
     # Save submission file
     sub_path = UPLOAD_DIR / f"sub_{submission.id}.csv"
@@ -1133,6 +1245,10 @@ async def submit(
             user_id=user.id,
             problem_id=problem.id,
             is_contest=bool(contest),
+            custom_metric_code=problem.custom_metric_code or "",
+            custom_higher_is_better=(
+                problem.higher_is_better if problem.higher_is_better is not None else True
+            ),
         )
     )
 
@@ -1145,7 +1261,10 @@ async def submit(
     submission.public_score  = result["public_score"]
     submission.private_score = result["private_score"]
     submission.status = determine_verdict(
-        result["public_score"], problem.metric, problem.ac_threshold
+        result["public_score"],
+        problem.metric,
+        problem.ac_threshold,
+        higher_is_better=result["higher_is_better"],
     )
     db.commit(); db.refresh(submission)
 
@@ -1364,11 +1483,13 @@ def preview_submission_content(
 @app.get("/api/problems/{code}/leaderboard", tags=["leaderboard"])
 def leaderboard(
     code: str,
-    type: str = "public",    # public | private
+    type: Literal["public", "private"] = "public",
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
+    if type not in ("public", "private"):
+        raise HTTPException(422, "Loại leaderboard chỉ nhận 'public' hoặc 'private'.")
     problem = db.query(Problem).filter(Problem.code == code).first()
     if not problem:
         raise HTTPException(404, "Không tìm thấy bài tập")
@@ -1386,7 +1507,11 @@ def leaderboard(
 
     metric_col = Submission.public_score if type == "public" else Submission.private_score
 
-    if problem.metric.lower() in ("rmse", "mae"):
+    higher_is_better = metric_higher_is_better(
+        problem.metric,
+        problem.higher_is_better if problem.higher_is_better is not None else True,
+    )
+    if not higher_is_better:
         best_score_expr = func.min(metric_col)
     else:
         best_score_expr = func.max(metric_col)
@@ -1405,7 +1530,7 @@ def leaderboard(
             metric_col.isnot(None),
         )
         .group_by(Submission.user_id, User.username)
-        .order_by(best_score_expr.asc() if problem.metric.lower() in ("rmse","mae") else best_score_expr.desc())
+        .order_by(best_score_expr.desc() if higher_is_better else best_score_expr.asc())
         .limit(100)
         .all()
     )
@@ -1451,8 +1576,8 @@ def list_contests(db: Session = Depends(get_db)):
             "id": c.id,
             "name": c.name,
             "description": c.description,
-            "start_time": c.start_time.isoformat(),
-            "end_time": c.end_time.isoformat(),
+            "start_time": _utc_iso(c.start_time),
+            "end_time": _utc_iso(c.end_time),
             "problem_count": len(c.problems),
             "problems": problems_info,
             "status": "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended")
@@ -1480,6 +1605,8 @@ def get_contest(
         except Exception:
             pass
     is_admin = bool(user and user.is_admin)
+    if not c.is_public and not is_admin:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
 
     is_upcoming = now < c.start_time
     problems_info = []
@@ -1499,15 +1626,7 @@ def get_contest(
                     "is_active": p.is_active
                 })
     
-    contest_prob_ids = [cp.problem_id for cp in c.problems]
-    subs_q = db.query(Submission).filter(
-        (Submission.contest_id == c.id) |
-        (
-            Submission.problem_id.in_(contest_prob_ids) &
-            (Submission.created_at >= c.start_time) &
-            (Submission.created_at <= c.end_time)
-        )
-    )
+    subs_q = db.query(Submission).filter(Submission.contest_id == c.id)
     total_submissions = subs_q.count()
     user_ids = [r[0] for r in subs_q.with_entities(Submission.user_id).distinct().all()]
 
@@ -1515,8 +1634,8 @@ def get_contest(
         "id": c.id,
         "name": c.name,
         "description": c.description,
-        "start_time": c.start_time.isoformat(),
-        "end_time": c.end_time.isoformat(),
+        "start_time": _utc_iso(c.start_time),
+        "end_time": _utc_iso(c.end_time),
         "is_public": c.is_public,
         "private_revealed": c.private_revealed,
         "status": "ongoing" if c.start_time <= now <= c.end_time else ("upcoming" if now < c.start_time else "ended"),
@@ -1530,23 +1649,29 @@ def get_contest(
 @app.get("/api/contests/{contest_id}/leaderboard", tags=["contests"])
 def get_contest_leaderboard(
     contest_id: int,
-    type: str = "public",  # public | private
+    type: Literal["public", "private"] = "public",
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer),
     token: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
+    if type not in ("public", "private"):
+        raise HTTPException(422, "Loại leaderboard chỉ nhận 'public' hoặc 'private'.")
     c = db.query(Contest).filter(Contest.id == contest_id).first()
     if not c:
         raise HTTPException(404, "Không tìm thấy kỳ thi")
-    
+
+    raw_token = credentials.credentials if credentials else token
+    user = None
+    if raw_token:
+        try:
+            user = get_current_user(raw_token, db)
+        except Exception:
+            pass
+    is_admin = bool(user and user.is_admin)
+    if not c.is_public and not is_admin:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
+
     if type == "private" and not c.private_revealed:
-        raw_token = credentials.credentials if credentials else token
-        user = None
-        if raw_token:
-            try:
-                user = get_current_user(raw_token, db)
-            except Exception:
-                pass
         if not user or not user.is_admin:
             raise HTTPException(403, "Điểm và bảng xếp hạng Private của kỳ thi này chưa được công bố.")
     
@@ -1557,6 +1682,7 @@ def get_contest_leaderboard(
 
     problems_list = []
     prob_map = {}
+    problem_directions = {}
     for cp in sorted(c.problems, key=lambda x: x.order):
         p = cp.problem
         if p:
@@ -1567,19 +1693,16 @@ def get_contest_leaderboard(
                 "metric": p.metric
             })
             prob_map[p.id] = p
-
-    contest_prob_ids = [p["id"] for p in problems_list]
-
-    # Query all valid submissions in contest
-    subs = db.query(Submission).filter(
-        (
-            (Submission.contest_id == c.id) |
-            (
-                Submission.problem_id.in_(contest_prob_ids) &
-                (Submission.created_at >= c.start_time) &
-                (Submission.created_at <= c.end_time)
+            problem_directions[p.code] = metric_higher_is_better(
+                p.metric,
+                p.higher_is_better if p.higher_is_better is not None else True,
             )
-        ),
+
+    # Chỉ bài nộp gắn đúng contest_id mới được tính. Không nhập nhằng với bài
+    # luyện tập hoặc contest khác có cùng problem/thời gian.
+    subs = db.query(Submission).filter(
+        Submission.contest_id == c.id,
+        Submission.problem_id.in_(list(prob_map.keys())),
         metric_col.isnot(None),
         Submission.status != "error"
     ).order_by(Submission.created_at.asc()).all()
@@ -1605,7 +1728,6 @@ def get_contest_leaderboard(
         prob = prob_map.get(s.problem_id)
         if prob:
             p_code = prob.code
-            m = (prob.metric or "accuracy").lower()
             score = s.public_score if type == "public" else s.private_score
             if score is not None:
                 stat["problem_submissions"][p_code] = stat["problem_submissions"].get(p_code, 0) + 1
@@ -1613,37 +1735,51 @@ def get_contest_leaderboard(
                     stat["problem_scores"][p_code] = score
                 else:
                     curr = stat["problem_scores"][p_code]
-                    if m in ("rmse", "mae"):
-                        if score < curr:
-                            stat["problem_scores"][p_code] = score
-                    else:
-                        if score > curr:
-                            stat["problem_scores"][p_code] = score
+                    if problem_directions[p_code] and score > curr:
+                        stat["problem_scores"][p_code] = score
+                    elif not problem_directions[p_code] and score < curr:
+                        stat["problem_scores"][p_code] = score
 
     entries = []
     for uid, stat in user_stats.items():
         u = db.query(User).filter(User.id == uid).first()
         uname = u.username if u else f"User #{uid}"
         
-        scores_arr = list(stat["problem_scores"].values())
-        overall = sum(scores_arr) / len(scores_arr) if scores_arr else 0.0
-
         entries.append({
             "user_id": uid,
             "username": uname,
             "problem_scores": stat["problem_scores"],
-            "overall_score": round(overall, 6),
+            "overall_score": 0.0,
             "submission_count": stat["total_submissions"],
             "last_submission": stat["last_submission"].isoformat() if stat["last_submission"] else None
         })
 
-    all_metrics = [(p.get("metric") or "").lower() for p in problems_list]
-    is_all_regression = all_metrics and all(m in ("rmse", "mae") for m in all_metrics)
+    # Chuẩn hóa các metric khác thang đo bằng percentile theo từng bài. Điểm
+    # tổng luôn nằm trong [0, 1], cao hơn là tốt hơn; bài chưa làm nhận 0 điểm.
+    entry_by_user = {entry["user_id"]: entry for entry in entries}
+    point_totals = {uid: 0.0 for uid in entry_by_user}
+    for problem_info in problems_list:
+        code = problem_info["code"]
+        scored = [
+            (entry["user_id"], entry["problem_scores"][code])
+            for entry in entries
+            if code in entry["problem_scores"]
+        ]
+        scored.sort(key=lambda row: row[1], reverse=problem_directions[code])
+        if len(scored) == 1:
+            point_totals[scored[0][0]] += 1.0
+        elif scored:
+            denominator = len(scored) - 1
+            first_position_by_score = {}
+            for position, (uid, score) in enumerate(scored):
+                first_position_by_score.setdefault(score, position)
+                point_totals[uid] += 1.0 - (first_position_by_score[score] / denominator)
 
-    if is_all_regression:
-        entries.sort(key=lambda x: (x["overall_score"], -x["submission_count"]))
-    else:
-        entries.sort(key=lambda x: (-x["overall_score"], x["submission_count"]))
+    problem_count = max(1, len(problems_list))
+    for entry in entries:
+        entry["overall_score"] = round(point_totals[entry["user_id"]] / problem_count, 6)
+
+    entries.sort(key=lambda x: (-x["overall_score"], x["submission_count"], x["last_submission"] or ""))
 
     for rank, entry in enumerate(entries, 1):
         entry["rank"] = rank
@@ -1669,20 +1805,14 @@ def get_contest_submissions(
     c = db.query(Contest).filter(Contest.id == contest_id).first()
     if not c:
         raise HTTPException(404, "Không tìm thấy kỳ thi")
+    if not c.is_public and not user.is_admin:
+        raise HTTPException(404, "Không tìm thấy kỳ thi")
 
-    contest_prob_ids = [cp.problem_id for cp in c.problems]
     prob_map = {cp.problem_id: cp.problem for cp in c.problems if cp.problem}
 
     subs = db.query(Submission).filter(
         Submission.user_id == user.id,
-        (
-            (Submission.contest_id == c.id) |
-            (
-                Submission.problem_id.in_(contest_prob_ids) &
-                (Submission.created_at >= c.start_time) &
-                (Submission.created_at <= c.end_time)
-            )
-        )
+        Submission.contest_id == c.id,
     ).order_by(Submission.created_at.desc()).limit(100).all()
 
     out = []
@@ -1809,6 +1939,15 @@ async def admin_update_problem(
     p = db.query(Problem).filter(Problem.code == code).first()
     if not p:
         raise HTTPException(404, f"Không tìm thấy bài tập {code}")
+
+    next_metric = metric if metric is not None else p.metric
+    next_custom_code = custom_metric_code if custom_metric_code is not None else (p.custom_metric_code or "")
+    next_higher_is_better = (
+        higher_is_better
+        if higher_is_better is not None
+        else (p.higher_is_better if p.higher_is_better is not None else True)
+    )
+    _validate_metric_configuration(next_metric, next_custom_code, next_higher_is_better)
     
     if name is not None and name.strip():
         p.name = name.strip()
@@ -1967,6 +2106,8 @@ async def admin_create_problem_auto_split(
     description: str = Form(""),
     problem_type: str = Form("classification"),
     metric: str = Form("accuracy"),
+    custom_metric_code: str = Form(""),
+    higher_is_better: bool = Form(True),
     target_col: str = Form(...),
     train_ratio: float = Form(0.8),
     public_ratio: float = Form(0.3),
@@ -1989,6 +2130,7 @@ async def admin_create_problem_auto_split(
         raise HTTPException(400, "Mã bài tập không hợp lệ (2-30 ký tự, chỉ gồm chữ cái, chữ số, _ hoặc -)")
     if db.query(Problem).filter(Problem.code == code).first():
         raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống. Vui lòng chọn mã khác.")
+    _validate_metric_configuration(metric, custom_metric_code, higher_is_better)
     
     content = await read_limited_file(dataset_file, MAX_DATASET_FILE_SIZE)
     try:
@@ -2049,7 +2191,9 @@ async def admin_create_problem_auto_split(
         description=description.strip() or f"Mô tả bài toán {name}. Hãy huấn luyện mô hình dự đoán cột `{target_col}`.",
         problem_type=problem_type,
         metric=metric,
-        ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
+        custom_metric_code=custom_metric_code.strip(),
+        higher_is_better=higher_is_better,
+        ac_threshold=0.80 if metric_higher_is_better(metric, higher_is_better) else 5.0,
         max_submissions_per_day=max_submissions_per_day,
         public_ratio=max(0.1, min(0.9, public_ratio)),
         train_file=f"{code}/train.csv",
@@ -2087,6 +2231,8 @@ async def admin_create_problem_manual(
     description: str = Form(""),
     problem_type: str = Form("classification"),
     metric: str = Form("accuracy"),
+    custom_metric_code: str = Form(""),
+    higher_is_better: bool = Form(True),
     public_ratio: float = Form(0.3),
     max_submissions_per_day: int = Form(10),
     is_public: bool = Form(True),
@@ -2103,6 +2249,7 @@ async def admin_create_problem_manual(
         raise HTTPException(400, "Mã bài tập không hợp lệ (2-30 ký tự, chỉ gồm chữ cái, chữ số, _ hoặc -)")
     if db.query(Problem).filter(Problem.code == code).first():
         raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống.")
+    _validate_metric_configuration(metric, custom_metric_code, higher_is_better)
     
     prob_dir = DATASET_DIR / code
     prob_dir.mkdir(parents=True, exist_ok=True)
@@ -2142,7 +2289,9 @@ async def admin_create_problem_manual(
         description=description.strip(),
         problem_type=problem_type,
         metric=metric,
-        ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
+        custom_metric_code=custom_metric_code.strip(),
+        higher_is_better=higher_is_better,
+        ac_threshold=0.80 if metric_higher_is_better(metric, higher_is_better) else 5.0,
         max_submissions_per_day=max_submissions_per_day,
         public_ratio=max(0.1, min(0.9, public_ratio)),
         train_file=f"{code}/train.csv",
@@ -2195,6 +2344,7 @@ async def admin_create_problem_external(
         raise HTTPException(400, "Mã bài tập không hợp lệ (2-30 ký tự, chỉ gồm chữ cái, chữ số, _ hoặc -)")
     if db.query(Problem).filter(Problem.code == code).first():
         raise HTTPException(400, f"Mã bài tập '{code}' đã tồn tại trong hệ thống.")
+    _validate_metric_configuration(metric, custom_metric_code or "", higher_is_better)
     
     train_url = train_url.strip()
     test_url = test_url.strip()
@@ -2244,7 +2394,7 @@ async def admin_create_problem_external(
         description=description.strip(),
         problem_type=problem_type,
         metric=metric,
-        ac_threshold=0.80 if metric in ('accuracy', 'f1_macro', 'auc_roc') else 5.0,
+        ac_threshold=0.80 if metric_higher_is_better(metric, higher_is_better) else 5.0,
         max_submissions_per_day=max_submissions_per_day,
         public_ratio=max(0.1, min(0.9, public_ratio)),
         custom_metric_code=custom_metric_code.strip() if custom_metric_code else "",
@@ -2348,15 +2498,7 @@ def admin_list_contests(
                     "is_active": p.is_active,
                 })
         
-        contest_prob_ids = [cp.problem_id for cp in c.problems]
-        subs_q = db.query(Submission).filter(
-            (Submission.contest_id == c.id) |
-            (
-                Submission.problem_id.in_(contest_prob_ids) &
-                (Submission.created_at >= c.start_time) &
-                (Submission.created_at <= c.end_time)
-            )
-        )
+        subs_q = db.query(Submission).filter(Submission.contest_id == c.id)
         total_submissions = subs_q.count()
         user_ids = [r[0] for r in subs_q.with_entities(Submission.user_id).distinct().all()]
         
@@ -2366,8 +2508,8 @@ def admin_list_contests(
             "id": c.id,
             "name": c.name,
             "description": c.description,
-            "start_time": c.start_time.isoformat(),
-            "end_time": c.end_time.isoformat(),
+            "start_time": _utc_iso(c.start_time),
+            "end_time": _utc_iso(c.end_time),
             "is_public": c.is_public,
             "private_revealed": c.private_revealed,
             "status": status_str,
@@ -2390,8 +2532,8 @@ def admin_create_contest(
     if not data.name.strip():
         raise HTTPException(400, "Tên kỳ thi không được để trống")
     try:
-        start_dt = datetime.fromisoformat(data.start_time.replace("Z", "+00:00")).replace(tzinfo=None)
-        end_dt = datetime.fromisoformat(data.end_time.replace("Z", "+00:00")).replace(tzinfo=None)
+        start_dt = _parse_utc_datetime(data.start_time)
+        end_dt = _parse_utc_datetime(data.end_time)
     except Exception as e:
         raise HTTPException(400, f"Định dạng thời gian không hợp lệ: {str(e)}")
     
@@ -2438,8 +2580,8 @@ def admin_update_contest(
     if not data.name.strip():
         raise HTTPException(400, "Tên kỳ thi không được để trống")
     try:
-        start_dt = datetime.fromisoformat(data.start_time.replace("Z", "+00:00")).replace(tzinfo=None)
-        end_dt = datetime.fromisoformat(data.end_time.replace("Z", "+00:00")).replace(tzinfo=None)
+        start_dt = _parse_utc_datetime(data.start_time)
+        end_dt = _parse_utc_datetime(data.end_time)
     except Exception as e:
         raise HTTPException(400, f"Định dạng thời gian không hợp lệ: {str(e)}")
     

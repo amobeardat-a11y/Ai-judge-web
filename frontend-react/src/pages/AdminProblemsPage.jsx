@@ -26,11 +26,19 @@ const METRICS_BY_TYPE = {
   nlp: [
     { value: 'f1_macro', label: 'F1 Macro' },
     { value: 'accuracy', label: 'Accuracy' },
+    { value: 'bleu_1', label: 'BLEU-1 (Translation / Generation)' },
+    { value: 'token_f1', label: 'Token F1 (QA / SQuAD)' },
+    { value: 'wer', label: 'WER (Word Error Rate - Speech/Text)' },
+    { value: 'cer', label: 'CER (Character Error Rate - OCR/ASR)' },
     { value: 'custom_python', label: 'Custom Python Code (Metric tự viết)' },
   ],
   cv: [
-    { value: 'accuracy', label: 'Accuracy' },
-    { value: 'f1_macro', label: 'F1 Macro' },
+    { value: 'accuracy', label: 'Accuracy (Image Classification)' },
+    { value: 'f1_macro', label: 'F1 Macro (Image Classification)' },
+    { value: 'map50', label: 'mAP@0.5 (Object Detection)' },
+    { value: 'box_iou', label: 'Box IoU (Object Detection)' },
+    { value: 'dice', label: 'Dice Coefficient (Segmentation RLE)' },
+    { value: 'rle_iou', label: 'RLE IoU / Jaccard (Segmentation)' },
     { value: 'custom_python', label: 'Custom Python Code (Metric tự viết)' },
   ],
 };
@@ -54,6 +62,7 @@ export default function AdminProblemsPage() {
   const [problemType, setProblemType] = useState('classification');
   const [metric, setMetric] = useState('accuracy');
   const [customMetricCode, setCustomMetricCode] = useState('');
+  const [customHigherIsBetter, setCustomHigherIsBetter] = useState(true);
   const [publicRatio, setPublicRatio] = useState(0.3);
   const [maxSubs, setMaxSubs] = useState(10);
   const [description, setDescription] = useState('');
@@ -300,7 +309,10 @@ export default function AdminProblemsPage() {
       fd.append('description', description);
       fd.append('problem_type', problemType);
       fd.append('metric', metric);
-      if (metric === 'custom_python') fd.append('custom_metric_code', customMetricCode.trim());
+      if (metric === 'custom_python') {
+        fd.append('custom_metric_code', customMetricCode.trim());
+        fd.append('higher_is_better', customHigherIsBetter);
+      }
       fd.append('public_ratio', publicRatio);
       fd.append('max_submissions_per_day', maxSubs);
       fd.append('is_public', isPublic);
@@ -361,6 +373,8 @@ export default function AdminProblemsPage() {
     setExternalAnswerFile(null);
     setExternalSampleFile(null);
     setIsPublic(true);
+    setCustomMetricCode('');
+    setCustomHigherIsBetter(true);
   };
 
   // If not logged in or not admin
@@ -902,6 +916,14 @@ export default function AdminProblemsPage() {
                           fontSize: '0.82rem',
                         }}
                       />
+                      <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: '0.78rem', cursor: 'pointer' }}>
+                        <input
+                          type="checkbox"
+                          checked={customHigherIsBetter}
+                          onChange={e => setCustomHigherIsBetter(e.target.checked)}
+                        />
+                        <span>Điểm càng cao càng tốt</span>
+                      </label>
                     </div>
                   )}
 

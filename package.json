@@ -1,0 +1,13 @@
+{
+  "name": "ai-judge",
+  "private": true,
+  "version": "1.0.0",
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "cd frontend-react && npm install && npm run build",
+    "dev": "cd frontend-react && npm run dev",
+    "lint": "cd frontend-react && npm run lint"
+  }
+}

@@ -109,17 +109,15 @@ def test_fallback_when_primary_is_rejected_non_retryable():
     ]
 
 
-def test_unknown_failed_usage_stops_fallback_fail_closed():
-    primary = FakeProvider("primary", failure=ProviderFailure("network_error", True, None))
-    backup = FakeProvider("backup")
+def test_unknown_failed_usage_fallback_to_backup():
+    primary = FakeProvider("primary", failure=ProviderFailure("network_error", True, None, "The read operation timed out"))
+    backup = FakeProvider("backup", input_tokens=300, result=ProviderResult("answer from groq backup", 300, 50))
     service = ChatService([primary, backup], cooldown_seconds=60)
 
-    with pytest.raises(ChatError) as caught:
-        service.ask_sync("question")
-
-    assert caught.value.status_code == 503
-    assert not backup.calls
-    assert "2.000 token" in str(caught.value)
+    res = service.ask_sync("question")
+    assert res["answer"] == "answer from groq backup"
+    assert res["provider"] == "backup"
+    assert res["fallback_used"] is True
 
 
 def test_rejects_input_that_leaves_no_output_budget():

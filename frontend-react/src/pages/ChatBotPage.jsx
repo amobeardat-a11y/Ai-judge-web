@@ -358,6 +358,21 @@ export default function ChatBotPage() {
 
   const activeMessages = activeConversation?.messages || [];
 
+  // Tính toán số token đã dùng và còn lại trong phiên chat này (mỗi phiên được cấp 2.000 tokens)
+  const sessionTokenInfo = useMemo(() => {
+    const total = 2000;
+    let used = 0;
+    for (const m of activeMessages) {
+      if (m.role === 'assistant' && m.usage?.total_tokens) {
+        used += m.usage.total_tokens;
+      } else if (m.role === 'assistant' && m.content) {
+        used += Math.ceil(m.content.length / 3.5);
+      }
+    }
+    const remaining = Math.max(0, total - used);
+    return { total, used, remaining };
+  }, [activeMessages]);
+
   // Filtered conversation list
   const filteredConversations = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -622,7 +637,7 @@ export default function ChatBotPage() {
           <div className="ptit-chat__welcomemark" style={{ margin: '0 auto 20px' }}>
             <SparklesIcon size={32} />
           </div>
-          <h1 style={{ fontSize: '1.6rem', marginBottom: 12, color: 'var(--text-primary)' }}>Trợ lý AI Judge</h1>
+          <h1 style={{ fontSize: '1.6rem', marginBottom: 12, color: 'var(--text-primary)' }}>Trợ lý HAU AI</h1>
           <p style={{ color: 'var(--text-secondary)', marginBottom: 24, fontSize: 14 }}>
             Vui lòng đăng nhập để bắt đầu trò chuyện và tự động lưu lịch sử hội thoại trên trình duyệt của bạn.
           </p>
@@ -764,7 +779,7 @@ export default function ChatBotPage() {
                     <SparklesIcon size={18} />
                   </div>
                   <div className="ptit-chat__badge-info">
-                    <div className="ptit-chat__badge-title">PTIT.AI Assistant</div>
+                    <div className="ptit-chat__badge-title">HAU AI</div>
                     <div className="ptit-chat__badge-status">Sẵn sàng phản hồi</div>
                   </div>
                 </div>
@@ -772,10 +787,12 @@ export default function ChatBotPage() {
 
               <div className="ptit-chat__quota">
                 <div className="ptit-chat__quota-row">
-                  <span>Hạn mức phiên:</span>
-                  <strong>2.000 tokens</strong>
+                  <span>Token phiên này:</span>
+                  <strong style={{ color: sessionTokenInfo.remaining > 800 ? '#00cc66' : sessionTokenInfo.remaining > 200 ? '#ffaa00' : '#ff4444' }}>
+                    {sessionTokenInfo.remaining.toLocaleString('vi-VN')} / 2.000 tokens
+                  </strong>
                 </div>
-                <small>Lịch sử lưu tự động trong Local Storage</small>
+                <small>Bấm "Trò chuyện mới" để nhận 2.000 tokens mới</small>
               </div>
             </div>
 
@@ -785,6 +802,34 @@ export default function ChatBotPage() {
               ref={messagesViewportRef}
               onScroll={handleScroll}
             >
+              {sessionTokenInfo.remaining <= 150 && (
+                <div style={{
+                  margin: '10px 16px',
+                  padding: '10px 14px',
+                  background: 'rgba(255, 170, 0, 0.12)',
+                  border: '1px solid #ffaa00',
+                  borderRadius: 6,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                  fontSize: '0.82rem',
+                  color: 'var(--text-primary)'
+                }}>
+                  <span>
+                    ⚠️ <strong>Phiên HAU AI sắp hết token</strong> ({sessionTokenInfo.remaining.toLocaleString('vi-VN')} tokens còn lại). Bạn có thể bấm để nhận ngay 2.000 tokens mới!
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ padding: '4px 10px', fontSize: '0.78rem', whiteSpace: 'nowrap' }}
+                    onClick={handleNewConversation}
+                  >
+                    + Trò chuyện mới (+2.000 tokens)
+                  </button>
+                </div>
+              )}
+
               {errorNotice && (
                 <div className="ptit-chat__notice" role="alert">
                   <span>{errorNotice}</span>
@@ -798,8 +843,8 @@ export default function ChatBotPage() {
                   <div className="ptit-chat__welcomemark">
                     <SparklesIcon size={32} />
                   </div>
-                  <h2>Bạn muốn tìm hiểu điều gì?</h2>
-                  <p>Hỏi cách tiếp cận một bài toán, cách viết và sửa code, hoặc nhờ giải thích một khái niệm học máy.</p>
+                  <h2>HAU AI - Bạn muốn tìm hiểu điều gì?</h2>
+                  <p>Trợ lý AI thông minh Đại học Kiến trúc Hà Nội (HAU). Hỏi thuật toán, tối ưu model học máy, gỡ lỗi code hoặc chuẩn bị file nộp bài CSV.</p>
                   
                   <div className="ptit-chat__welcomenote">
                     💾 <strong>Lưu trữ an toàn:</strong> Toàn bộ lịch sử hội thoại được tự động lưu vào <strong>Local Storage</strong> trên trình duyệt của bạn, giúp bạn xem lại các giải pháp bất cứ lúc nào mà vẫn đảm bảo tính riêng tư.

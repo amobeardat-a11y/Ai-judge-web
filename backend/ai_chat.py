@@ -227,21 +227,32 @@ def providers_from_env() -> list[BaseProvider]:
     timeout = min(60.0, max(3.0, float(os.getenv("AI_CHAT_TIMEOUT_SECONDS", "25"))))
     providers: dict[str, BaseProvider] = {}
 
-    if key := os.getenv("GEMINI_API_KEY"):
-        providers["gemini"] = GeminiProvider(key, os.getenv("GEMINI_MODEL", "gemini-2.5-flash"), timeout)
-    if key := os.getenv("GROQ_API_KEY"):
-        model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
-        if model not in FREE_MODELS["groq"]:
-            raise ValueError("Groq model is not in the free-only allowlist")
-        providers["groq"] = OpenAICompatibleProvider("groq", "https://api.groq.com/openai/v1/chat/completions", key, model, timeout)
+    if raw_key := os.getenv("GEMINI_API_KEY"):
+        key = raw_key.strip().strip('"').strip("'")
+        if key:
+            model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip().strip('"').strip("'")
+            providers["gemini"] = GeminiProvider(key, model, timeout)
+    if raw_key := os.getenv("GROQ_API_KEY"):
+        key = raw_key.strip().strip('"').strip("'")
+        if key:
+            model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip().strip('"').strip("'")
+            if model not in FREE_MODELS["groq"]:
+                raise ValueError("Groq model is not in the free-only allowlist")
+            providers["groq"] = OpenAICompatibleProvider("groq", "https://api.groq.com/openai/v1/chat/completions", key, model, timeout)
     cf_account, cf_token = os.getenv("CLOUDFLARE_ACCOUNT_ID"), os.getenv("CLOUDFLARE_API_TOKEN")
     if cf_account and cf_token:
-        providers["cloudflare"] = CloudflareProvider(cf_account, cf_token, os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct"), timeout)
-    if key := os.getenv("OPENROUTER_API_KEY"):
-        model = os.getenv("OPENROUTER_MODEL", "openrouter/free")
-        if model != "openrouter/free" and not model.endswith(":free"):
-            raise ValueError("OpenRouter model must be openrouter/free or a :free variant")
-        providers["openrouter"] = OpenAICompatibleProvider("openrouter", "https://openrouter.ai/api/v1/chat/completions", key, model, timeout)
+        account = cf_account.strip().strip('"').strip("'")
+        token = cf_token.strip().strip('"').strip("'")
+        if account and token:
+            cf_model = os.getenv("CLOUDFLARE_MODEL", "@cf/meta/llama-3.1-8b-instruct").strip().strip('"').strip("'")
+            providers["cloudflare"] = CloudflareProvider(account, token, cf_model, timeout)
+    if raw_key := os.getenv("OPENROUTER_API_KEY"):
+        key = raw_key.strip().strip('"').strip("'")
+        if key:
+            model = os.getenv("OPENROUTER_MODEL", "openrouter/free").strip().strip('"').strip("'")
+            if model != "openrouter/free" and not model.endswith(":free"):
+                raise ValueError("OpenRouter model must be openrouter/free or a :free variant")
+            providers["openrouter"] = OpenAICompatibleProvider("openrouter", "https://openrouter.ai/api/v1/chat/completions", key, model, timeout)
 
     requested = [name.strip().lower() for name in os.getenv("AI_PROVIDER_ORDER", "gemini,groq,cloudflare,openrouter").split(",")]
     return [providers[name] for name in requested if name in providers]

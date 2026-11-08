@@ -504,9 +504,9 @@ _ai_chat_rate_limiter = SlidingWindowRateLimiter()
 def get_ai_chat_service() -> ChatService:
     """Lazily construct providers so the rest of the site works without AI keys."""
     global _ai_chat_service
-    if _ai_chat_service is None:
+    if _ai_chat_service is None or not _ai_chat_service.providers:
         with _ai_chat_service_lock:
-            if _ai_chat_service is None:
+            if _ai_chat_service is None or not _ai_chat_service.providers:
                 _ai_chat_service = ChatService()
     return _ai_chat_service
 
@@ -519,11 +519,15 @@ async def ai_chat(request: Request, data: AIChatIn, user: User = Depends(auth_re
         _ai_chat_rate_limiter.check(f"{user.id}:{client_ip}")
         return await get_ai_chat_service().ask(data.message)
     except ChatError as exc:
+        logger.warning(f"AI Chat error [{exc.status_code}]: {exc} (attempts: {exc.attempts})")
         detail = {"message": str(exc), "attempts": exc.attempts}
         raise HTTPException(status_code=exc.status_code, detail=detail) from exc
     except ValueError as exc:
-        # Invalid free-only configuration; never expose provider keys or internals.
-        raise HTTPException(status_code=503, detail={"message": "Cấu hình chatbot không hợp lệ; vui lòng liên hệ quản trị viên.", "attempts": []}) from exc
+        logger.error(f"AI Chat config error [503]: {exc}")
+        raise HTTPException(status_code=503, detail={"message": f"Cấu hình chatbot: {exc}", "attempts": []}) from exc
+    except Exception as exc:
+        logger.error(f"AI Chat unexpected error [503]: {exc}")
+        raise HTTPException(status_code=503, detail={"message": f"Lỗi xử lý chatbot: {exc}", "attempts": []}) from exc
 
 
 # ─── Health & Root ────────────────────────────────────────────────────────────

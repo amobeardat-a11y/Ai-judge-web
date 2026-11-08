@@ -1038,7 +1038,7 @@ def download_dataset(
         raise HTTPException(404, "File chưa có sẵn trên hệ thống.")
 
     filename_map = {"train": "train.csv", "test": "X_test.csv", "sample": "sample_submission.csv"}
-    return FileResponse(path, filename=filename_map[file_type], media_type="text/csv")
+    return FileResponse(path, filename=filename_map[file_type], media_type="text/csv; charset=utf-8")
 
 
 def _build_starter_notebook(code: str, backend_url: str) -> dict:

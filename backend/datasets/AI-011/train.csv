@@ -1,4 +1,4 @@
-CreditScore,Geography,Gender,Age,Tenure,Balance,NumOfProducts,HasCrCard,IsActiveMember,EstimatedSalary,Exited
+﻿CreditScore,Geography,Gender,Age,Tenure,Balance,NumOfProducts,HasCrCard,IsActiveMember,EstimatedSalary,Exited
 493,France,Male,38,3,134006.77,1,1,0,89578.32,0
 714,Germany,Male,28,7,77776.39,1,1,0,177737.07,0
 578,Germany,Female,36,8,129745.1,1,1,1,143683.75,0

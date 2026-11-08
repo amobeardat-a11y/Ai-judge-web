@@ -1,4 +1,4 @@
-fixed_acidity,volatile_acidity,citric_acid,residual_sugar,chlorides,free_sulfur_dioxide,total_sulfur_dioxide,density,pH,sulphates,alcohol,quality
+﻿fixed_acidity,volatile_acidity,citric_acid,residual_sugar,chlorides,free_sulfur_dioxide,total_sulfur_dioxide,density,pH,sulphates,alcohol,quality
 12.52,1.091,0.504,2.67,0.0244,13.4,55.5,0.99078,3.43,1.053,13.1,6
 14.55,1.028,0.597,2.04,0.1307,37.1,114.7,1.00195,3.13,0.822,10.96,6
 5.31,1.116,0.35,7.91,0.1455,31.0,42.3,1.00159,3.72,0.952,12.62,5

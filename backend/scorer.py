@@ -8,6 +8,7 @@ import math
 import random
 import hashlib
 import ast
+import unicodedata
 from typing import List, Tuple, Dict, Any, Optional
 
 
@@ -279,18 +280,22 @@ def _calc_class_f1(preds: List[str], truth: List[str], cls: str) -> Tuple[float,
 def f1_macro(preds: List[str], truth: List[str]) -> float:
     if not preds or len(preds) != len(truth):
         return 0.0
-    classes = sorted(list(set(str(g).strip().lower() for g in truth) | set(str(p).strip().lower() for p in preds)))
+    norm_truth = [unicodedata.normalize('NFC', str(g)).strip().lower() for g in truth]
+    norm_preds = [unicodedata.normalize('NFC', str(p)).strip().lower() for p in preds]
+    classes = sorted(list(set(norm_truth) | set(norm_preds)))
     if not classes:
         return 0.0
-    f1_sum = sum(_calc_class_f1(preds, truth, c)[0] for c in classes)
+    f1_sum = sum(_calc_class_f1(norm_preds, norm_truth, c)[0] for c in classes)
     return f1_sum / len(classes)
 
 
 def f1_binary(preds: List[str], truth: List[str]) -> float:
     if not preds or len(preds) != len(truth):
         return 0.0
-    pos = "1" if "1" in [str(g).strip() for g in truth] else str(truth[0]).strip().lower()
-    return _calc_class_f1(preds, truth, pos)[0]
+    norm_truth = [unicodedata.normalize('NFC', str(g)).strip().lower() for g in truth]
+    norm_preds = [unicodedata.normalize('NFC', str(p)).strip().lower() for p in preds]
+    pos = "1" if "1" in norm_truth else norm_truth[0]
+    return _calc_class_f1(norm_preds, norm_truth, pos)[0]
 
 
 def f1_weighted(preds: List[str], truth: List[str]) -> float:
@@ -586,8 +591,10 @@ def token_f1(preds: List[str], truth: List[str]) -> float:
         return 0.0
     f1_list = []
     for p, g in zip(preds, truth):
-        p_tokens = str(p).strip().lower().split()
-        g_tokens = str(g).strip().lower().split()
+        p_clean = unicodedata.normalize('NFC', str(p)).strip().lower()
+        g_clean = unicodedata.normalize('NFC', str(g)).strip().lower()
+        p_tokens = p_clean.split()
+        g_tokens = g_clean.split()
         if not p_tokens or not g_tokens:
             f1_list.append(1.0 if p_tokens == g_tokens else 0.0)
             continue

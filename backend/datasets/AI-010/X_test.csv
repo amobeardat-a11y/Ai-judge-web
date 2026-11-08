@@ -1,4 +1,4 @@
-radius_mean,texture_mean,perimeter_mean,area_mean,smoothness_mean,compactness_mean,concavity_mean,concave_points_mean,symmetry_mean,fractal_dimension_mean
+﻿radius_mean,texture_mean,perimeter_mean,area_mean,smoothness_mean,compactness_mean,concavity_mean,concave_points_mean,symmetry_mean,fractal_dimension_mean
 15.46,23.95,103.8,731.3,0.1183,0.187,0.203,0.0852,0.1807,0.0708
 9.876,17.27,62.92,295.4,0.1089,0.0723,0.0176,0.0195,0.1934,0.0628
 15.49,19.97,102.4,744.7,0.116,0.1562,0.1891,0.0911,0.1929,0.0674

@@ -1,4 +1,4 @@
-ID,robot_id,direction,robot_r,robot_c,carrying_obj,carrying_color,target_r,target_c,dist_r,dist_c,mission,action
+﻿ID,robot_id,direction,robot_r,robot_c,carrying_obj,carrying_color,target_r,target_c,dist_r,dist_c,mission,action
 0,5,2,1,1,-1,-1,6,1,5,0,go to the green key,3
 1,5,3,5,1,-1,-1,2,2,-3,1,go to the red key,1
 2,4,1,1,5,-1,-1,5,4,4,-1,place the blue box beside the grey box,1

@@ -1,4 +1,4 @@
-age,sex,bmi,children,smoker,region,charges
+﻿age,sex,bmi,children,smoker,region,charges
 45,female,25.175,2,no,northeast,9095.07
 36,female,30.02,0,no,northwest,5272.18
 64,female,26.885,0,yes,northwest,29330.98

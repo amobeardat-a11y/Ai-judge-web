@@ -1,4 +1,4 @@
-day_index,day_of_week,month,promo,holiday,temperature,prev_sales,sales
+﻿day_index,day_of_week,month,promo,holiday,temperature,prev_sales,sales
 776,6,2,0,0,26.9,660.6,636.7
 507,3,5,0,1,11.2,415.8,532.7
 895,6,6,0,0,7.9,781.8,753.0

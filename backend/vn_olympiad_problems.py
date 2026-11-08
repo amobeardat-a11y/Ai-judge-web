@@ -11,6 +11,7 @@ AI Judge — Tự động nhập và chuyển đổi các đề thi Olympic AI V
      - VOAI25-BAHNAR-CLS: Phân loại văn bản Ba Na chuẩn chỉnh vs nhiễu (Binary classification Macro-F1)
      - VOAI25-JIGSAW: Khôi phục kiệt tác số (15 mảnh ghép hoán vị Piece Position Accuracy - PPA)
 """
+import unicodedata
 import os
 import csv
 import json
@@ -27,10 +28,17 @@ from models import Problem, Contest, ContestProblem
 
 def _write_csv(file_path: Path, header: list, rows: list):
     file_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(file_path, "w", newline="", encoding="utf-8") as f:
+    # Chuẩn hóa Unicode NFC và lưu encoding utf-8-sig để Excel trên Windows hiển thị đúng font 100%
+    normalized_rows = []
+    for row in rows:
+        normalized_rows.append([
+            unicodedata.normalize("NFC", str(cell)) if isinstance(cell, str) else cell
+            for cell in row
+        ])
+    with open(file_path, "w", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         writer.writerow(header)
-        writer.writerows(rows)
+        writer.writerows(normalized_rows)
 
 
 def _safe_urlopen(url: str, timeout: int = 15):

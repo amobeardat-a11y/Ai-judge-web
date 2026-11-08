@@ -1,4 +1,4 @@
-area_m2,n_rooms,n_bathrooms,age_years,dist_center_km,crime_index,school_rating,has_garage,floor_level
+﻿area_m2,n_rooms,n_bathrooms,age_years,dist_center_km,crime_index,school_rating,has_garage,floor_level
 92.1,5,3,69,21.18,0.1,7.0,0,27
 312.6,7,3,51,32.46,68.4,1.8,0,27
 92.3,7,4,90,1.95,85.8,2.0,1,2

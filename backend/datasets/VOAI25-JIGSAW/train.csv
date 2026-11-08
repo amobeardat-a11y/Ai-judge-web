@@ -1,4 +1,4 @@
-image_filename,corner_hint,edge_compatibility,shuffled_pieces,pieces_order
+﻿image_filename,corner_hint,edge_compatibility,shuffled_pieces,pieces_order
 masterpiece_0000_shuffled.png,0,0.726,0 13 10 5 1 4 2 9 8 14 12 11 6 3 7,0 4 6 13 5 3 12 14 8 7 2 11 10 1 9
 masterpiece_0001_shuffled.png,2,0.91,13 5 0 2 8 3 4 6 11 7 14 12 1 10 9,2 12 3 5 6 1 7 9 4 14 13 8 11 0 10
 masterpiece_0002_shuffled.png,8,0.825,13 14 8 10 5 9 12 4 0 1 11 3 6 7 2,8 9 14 11 7 4 12 13 2 5 3 10 6 0 1

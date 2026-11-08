@@ -1,4 +1,4 @@
-CreditScore,Geography,Gender,Age,Tenure,Balance,NumOfProducts,HasCrCard,IsActiveMember,EstimatedSalary
+﻿CreditScore,Geography,Gender,Age,Tenure,Balance,NumOfProducts,HasCrCard,IsActiveMember,EstimatedSalary
 666,France,Female,34,9,115897.12,1,1,1,25095.03
 709,France,Female,36,8,0.0,2,1,1,69676.55
 652,Spain,Male,37,7,0.0,2,1,0,68789.93

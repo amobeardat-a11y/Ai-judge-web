@@ -1,4 +1,4 @@
-amount,hour,n_tx_1h,avg_amount_30d,device_risk,country_risk,acct_age_days
+﻿amount,hour,n_tx_1h,avg_amount_30d,device_risk,country_risk,acct_age_days
 2377.61,15,23,480.95,0.235,0.49,116
 1714.1,11,3,197.9,0.656,0.866,1609
 3069.26,16,0,783.43,0.741,0.4,2531

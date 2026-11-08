@@ -1,4 +1,4 @@
-amount,hour,n_tx_1h,avg_amount_30d,device_risk,country_risk,acct_age_days,is_fraud
+﻿amount,hour,n_tx_1h,avg_amount_30d,device_risk,country_risk,acct_age_days,is_fraud
 2275.09,5,1,450.86,0.585,0.164,1187,1
 3901.25,7,24,316.17,0.373,0.558,2778,0
 2438.63,13,10,686.72,0.846,0.234,205,0

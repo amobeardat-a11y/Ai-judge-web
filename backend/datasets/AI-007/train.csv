@@ -1,4 +1,4 @@
-id,age,hypertension,heart_disease,avg_glucose_level,bmi,stroke
+﻿id,age,hypertension,heart_disease,avg_glucose_level,bmi,stroke
 84,64,0,0,147.7,31.0,1
 54,34,0,0,123.7,31.0,0
 71,51,1,0,137.3,33.0,0

@@ -495,7 +495,7 @@ VN_OLYMPIAD_PROBLEMS_META = [
         "public_ratio": 0.30,
         "higher_is_better": False,
         "custom_metric_code": "",
-        "description": """### 🎭 Bối cảnh thực tế & Động lực bài toán
+        "description": r"""### 🎭 Bối cảnh thực tế & Động lực bài toán
 Bài toán là **Tác vụ 1: Phân tích cảm xúc theo khía cạnh đa chiều** trong đề thi chính thức tại **Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2026 (OLP'AI 2026) — Vòng Sơ loại SOLOAI**.
 
 Phân tích cảm xúc dựa trên khía cạnh truyền thống (Aspect-Based Sentiment Analysis – ABSA) chủ yếu phân loại cảm xúc thành các nhãn rời rạc thô sơ (Tích cực, Tiêu cực, Trung tính). Điều này làm hạn chế khả năng biểu diễn phổ cảm xúc phong phú, đa tầng trong ngôn ngữ tự nhiên. Để giải quyết hạn chế này, bài toán áp dụng mô hình **Dimensional ABSA (DimABSA)**, lượng hóa cảm xúc trên trục không gian liên tục: **Valence** (Giá trị cảm xúc).
@@ -572,7 +572,7 @@ Trong đó:
         "public_ratio": 0.30,
         "higher_is_better": True,
         "custom_metric_code": RECALL_AT_1_CODE,
-        "description": """### 🚂 Bối cảnh bài toán & Động lực thực tế
+        "description": r"""### 🚂 Bối cảnh bài toán & Động lực thực tế
 Bài toán là **Tác vụ 2: Định vị tàu hoả bốn mùa** trong đề thi chính thức tại **Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2026 (OLP'AI 2026) — Vòng Sơ loại SOLOAI**.
 
 Định vị bằng hình ảnh (Visual Place Recognition – VPR) là bài toán xác định vị trí của phương tiện dựa trên ảnh camera hành trình, bằng cách đối chiếu ảnh thu được với một kho dữ liệu ảnh đã biết trước tọa độ. Đây là thành phần trọng yếu của đầu tàu tự hành, robot kiểm tra đường ray hay thiết bị bay không người lái trong tình huống **mất hoàn toàn tín hiệu vệ tinh GPS** khi chạy qua các đoạn núi cao hiểm trở hoặc đường hầm sâu.
@@ -651,7 +651,7 @@ Trong đó:
         "public_ratio": 0.30,
         "higher_is_better": True,
         "custom_metric_code": "",
-        "description": """### 🇨🇳🇻🇳 Bối cảnh thực tế & Động lực bài toán
+        "description": r"""### 🇨🇳🇻🇳 Bối cảnh thực tế & Động lực bài toán
 Bài toán là **Tác vụ 1: Dịch thuật Hoa – Việt** trong đề thi chính thức tại **Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2025 (OLP'AI 2025) — Vòng Sơ loại SOLOAI**.
 
 Trong thời đại toàn cầu hóa và hội nhập kinh tế khu vực, việc giao lưu thương mại, học thuật và văn hóa giữa Việt Nam và Trung Quốc phát triển hết sức mạnh mẽ. Hàng triệu văn bản hành chính, tin tức công nghệ và tài liệu kỹ thuật cần được dịch thuật nhanh chóng, chính xác. Dịch máy (Machine Translation – MT) là một trong những thành tựu nổi bật của Trí tuệ Nhân tạo, cho phép máy tính hiểu sâu sắc ngữ cảnh và tái tạo ngôn ngữ con người một cách tự nhiên.
@@ -716,7 +716,7 @@ $$\text{Token-F1} = \frac{2 \times \text{Precision} \times \text{Recall}}{\text{
         "public_ratio": 0.30,
         "higher_is_better": True,
         "custom_metric_code": "",
-        "description": """### 🤟 Bối cảnh thực tế & Ý nghĩa nhân văn
+        "description": r"""### 🤟 Bối cảnh thực tế & Ý nghĩa nhân văn
 Bài toán là **Tác vụ 2: Nhận diện ngôn ngữ ký hiệu cho người khiếm thị** trong đề thi chính thức tại **Olympic Trí tuệ Nhân tạo Sinh viên Việt Nam 2025 (OLP'AI 2025) — Vòng Sơ loại SOLOAI**.
 
 Trong giao tiếp hàng ngày, người khiếm thính và khiếm thị sử dụng ngôn ngữ ký hiệu (Sign Language) để biểu đạt thông tin và cảm xúc. Tuy nhiên, rào cản lớn nhất là đại đa số cộng đồng không hiểu được các ký hiệu này, dẫn đến những trở ngại đáng kể trong học tập và hòa nhập xã hội. Ứng dụng thị giác máy tính và học máy để nhận diện tự động cử chỉ tay sẽ tạo ra các ứng dụng trợ lý số hỗ trợ đắc lực cho người yếu thế.
@@ -795,7 +795,7 @@ $$F1_c = \frac{2 \times P_c \times R_c}{P_c + R_c}, \quad \text{Macro-F1} = \fra
         "public_ratio": 0.30,
         "higher_is_better": True,
         "custom_metric_code": "",
-        "description": """### 🏛️ Bối cảnh bài toán & Ý nghĩa văn hóa
+        "description": r"""### 🏛️ Bối cảnh bài toán & Ý nghĩa văn hóa
 Bài toán nằm trong **Kỳ thi Olympic Trí tuệ Nhân tạo Quốc gia 2025 (VOAI 2025) — Vòng Chung kết** (Tác vụ 1.2: Dịch thuật Ba Na – Việt).
 
 Ngôn ngữ Ba Na thuộc ngữ hệ Nam Á (Austroasiatic), có cấu trúc ngữ pháp và vốn từ vựng mang đậm tính địa phương Tây Nguyên. Việc dịch thuật tự động giữa tiếng Ba Na và tiếng Việt mở ra tiềm năng to lớn trong việc phổ biến tri thức, xây dựng cầu nối giao tiếp cho đồng bào thiểu số và tạo lập kho dữ liệu mở phục vụ nghiên cứu khoa học.
@@ -861,7 +861,7 @@ $$\text{Token-F1} = \frac{2 \times \text{Precision} \times \text{Recall}}{\text{
         "public_ratio": 0.30,
         "higher_is_better": True,
         "custom_metric_code": "",
-        "description": """### 🏛️ Bối cảnh thực tế & Động lực bài toán
+        "description": r"""### 🏛️ Bối cảnh thực tế & Động lực bài toán
 Bài toán nằm trong **Kỳ thi Olympic Trí tuệ Nhân tạo Quốc gia 2025 (VOAI 2025) — Vòng Chung kết** (Tác vụ 1: Phân loại và Dịch thuật).
 
 Người Ba Na là một trong 54 dân tộc thiểu số tại Việt Nam, chiếm khoảng 0,3% dân số cả nước. Cộng đồng người Ba Na sở hữu kho tàng văn hóa phong phú, đặc biệt là ngôn ngữ Ba Na – một thành tố cốt lõi định hình bản sắc dân tộc. Việc bảo tồn chữ viết và ngôn ngữ Ba Na không chỉ góp phần giữ gìn di sản văn hóa mà còn củng cố bản sắc cộng đồng trong bối cảnh hiện đại hóa và chuyển đổi số.
@@ -941,7 +941,7 @@ $$\text{Macro-F1} = \frac{1}{2} \sum_{i=0}^{1} F1_i$$
         "public_ratio": 0.30,
         "higher_is_better": True,
         "custom_metric_code": PPA_METRIC_CODE,
-        "description": """### 🧩 Bối cảnh thực tế & Động lực bài toán
+        "description": r"""### 🧩 Bối cảnh thực tế & Động lực bài toán
 Bài toán là **Tác vụ 2: Khôi phục kiệt tác số** trong đề thi chính thức tại **Kỳ thi Olympic Trí tuệ Nhân tạo Quốc gia 2025 (VOAI 2025) — Vòng Chung kết**.
 
 Trong thời đại số, bảo tồn và số hóa các di sản nghệ thuật là sứ mệnh cấp thiết. Công ty X phụ trách số hóa các bức họa cổ vô giá. Tuy nhiên, trong quá trình truyền tải dữ liệu qua hệ thống mạng lượng tử và lưu trữ đám mây, các tệp ảnh bị phân mảnh và xáo trộn vị trí thành các mảnh ghép rời rạc (Jigsaw Puzzle). Thí sinh cần phát triển thuật toán thị giác máy tính và học máy để tự động tái tạo hoàn chỉnh vị trí của từng mảnh ghép.
@@ -1081,6 +1081,12 @@ def ensure_vn_olympiad_problems(db, dataset_dir: Path) -> list:
         code = meta["code"]
         existing = db.query(Problem).filter(Problem.code == code).first()
         if existing:
+            # Cập nhật description mới nhất nếu có thay đổi hoặc dính lỗi ký tự điều khiển
+            if existing.description != meta["description"] or "\x0c" in (existing.description or "") or "♠" in (existing.description or ""):
+                existing.description = meta["description"]
+                existing.name = meta["name"]
+                db.commit()
+
             # Gắn contest nếu chưa có
             ckey = meta.get("contest_key")
             target_contest = contests_by_key.get(ckey)

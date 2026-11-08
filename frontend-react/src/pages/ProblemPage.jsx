@@ -6,13 +6,31 @@ import { API, timeAgo, getScoreLevel, formatScore } from '../api';
 import { useAuth } from '../AuthContext';
 import { PROBLEM_METADATA } from '../problemData';
 
+// ===== LaTeX & Control-Char Sanitizer =====
+function sanitizeLatex(text) {
+  if (!text) return '';
+  return text
+    // 1. Phục hồi các lệnh LaTeX bị escape nhầm sang ký tự điều khiển ASCII
+    .replace(/[\x0c♠]rac/g, '\\frac')
+    .replace(/\t(ext|imes|au|heta)/g, (_, m) => '\\t' + m)
+    .replace(/\x09(ext|imes|au|heta)/g, (_, m) => '\\t' + m)
+    .replace(/\x08(ar|eta|mathbf|egin)/g, (_, m) => '\\b' + m)
+    .replace(/\r(ight)/g, (_, m) => '\\r' + m)
+    .replace(/\x07(lpha)/g, (_, m) => '\\a' + m)
+    .replace(/♠/g, '\\')
+    // 2. Phục hồi các lệnh LaTeX bị mất dấu gạch chéo ngược (ext{...} -> \text{...}, imes -> \times)
+    .replace(/(^|[^\w\\])ext(?=\{)/g, (_, p1) => p1 + '\\text')
+    .replace(/(^|[^\w\\])imes(?=[^\w]|$)/g, (_, p1) => p1 + '\\times')
+    .replace(/(^|[^\w\\])rac(?=\{)/g, (_, p1) => p1 + '\\frac');
+}
+
 // ===== KaTeX Safe Math Renderer =====
 function renderMath(mathStr, displayMode = false) {
   try {
     let clean = (mathStr || '').trim();
-    if (clean.includes('\\\\')) {
-      clean = clean.replace(/\\\\/g, '\\');
-    }
+    clean = sanitizeLatex(clean);
+    // Thay thế các lệnh bị escape 2 lần (ví dụ \\frac -> \frac) nhưng giữ nguyên ngắt dòng LaTeX (\\)
+    clean = clean.replace(/\\\\([a-zA-Z])/g, (_, c) => '\\' + c);
     return katex.renderToString(clean, {
       throwOnError: false,
       displayMode: displayMode,
@@ -92,7 +110,8 @@ function formatInlineMarkdown(text) {
 function RichMarkdown({ content }) {
   if (!content) return null;
 
-  const lines = content.split('\n');
+  const sanitizedContent = sanitizeLatex(content);
+  const lines = sanitizedContent.split('\n');
   const elements = [];
   let inCodeBlock = false;
   let codeBuffer = [];

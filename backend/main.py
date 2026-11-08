@@ -276,6 +276,28 @@ async def lifespan(app: FastAPI):
     db = SessionLocal()
     try:
         seed_database(db, DATASET_DIR, UPLOAD_DIR)
+        # Tự động làm sạch các ký tự điều khiển trong công thức LaTeX của các bài toán trong CSDL
+        all_probs = db.query(Problem).all()
+        for p in all_probs:
+            if p.description and any(bad_char in p.description for bad_char in ['\x0c', '\x08', '♠', '\x07', '\x09ext', '\x09imes']):
+                p.description = (
+                    p.description
+                    .replace('\x0crac', '\\frac')
+                    .replace('♠rac', '\\frac')
+                    .replace('\x09ext', '\\text')
+                    .replace('\x09imes', '\\times')
+                    .replace('\x09au', '\\tau')
+                    .replace('\x09heta', '\\theta')
+                    .replace('\x08ar', '\\bar')
+                    .replace('\x08eta', '\\beta')
+                    .replace('\x08mathbf', '\\mathbf')
+                    .replace('\x08egin', '\\begin')
+                    .replace('\x07lpha', '\\alpha')
+                    .replace('♠', '\\')
+                )
+        db.commit()
+    except Exception as e:
+        print("[!] Note on problem description cleanup:", e)
     finally:
         db.close()
     yield

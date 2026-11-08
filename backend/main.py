@@ -296,6 +296,18 @@ async def lifespan(app: FastAPI):
                     .replace('♠', '\\')
                 )
         db.commit()
+
+        # Luôn đồng bộ mô tả và tên mới nhất của các bài thi Olympic AI vào CSDL
+        try:
+            from vn_olympiad_problems import VN_OLYMPIAD_PROBLEMS_META
+            for meta in VN_OLYMPIAD_PROBLEMS_META:
+                prob = db.query(Problem).filter(Problem.code == meta["code"]).first()
+                if prob and prob.description != meta["description"]:
+                    prob.description = meta["description"]
+                    prob.name = meta["name"]
+            db.commit()
+        except Exception as e:
+            print("[!] Note on syncing olympiad problems:", e)
     except Exception as e:
         print("[!] Note on problem description cleanup:", e)
     finally:

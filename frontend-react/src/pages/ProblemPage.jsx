@@ -188,6 +188,7 @@ function RichMarkdown({ content }) {
     }
 
     // 2. Multi-line Display Math ($$ ... $$)
+    // 2.1 Display Math trên 1 dòng duy nhất: $$...$$
     if (trimmed.startsWith('$$') && trimmed.endsWith('$$') && trimmed.length > 4) {
       const math = trimmed.slice(2, -2);
       const html = renderMath(math, true);
@@ -211,8 +212,24 @@ function RichMarkdown({ content }) {
       continue;
     }
 
-    if (trimmed === '$$') {
-      if (inMathBlock) {
+    // 2.2 Mở khối Display Math nhiều dòng (ví dụ: "$$" hoặc "$$\\begin{bmatrix}")
+    if (!inMathBlock && trimmed.startsWith('$$')) {
+      inMathBlock = true;
+      const firstLineContent = trimmed.slice(2).trim();
+      if (firstLineContent) {
+        mathBuffer.push(firstLineContent);
+      }
+      i++;
+      continue;
+    }
+
+    // 2.3 Đang trong khối Display Math nhiều dòng
+    if (inMathBlock) {
+      if (trimmed.endsWith('$$')) {
+        const lastLineContent = trimmed.slice(0, -2).trim();
+        if (lastLineContent) {
+          mathBuffer.push(lastLineContent);
+        }
         const mathText = mathBuffer.join('\n');
         const html = renderMath(mathText, true);
         elements.push(
@@ -233,14 +250,9 @@ function RichMarkdown({ content }) {
         );
         mathBuffer = [];
         inMathBlock = false;
-      } else {
-        inMathBlock = true;
+        i++;
+        continue;
       }
-      i++;
-      continue;
-    }
-
-    if (inMathBlock) {
       mathBuffer.push(line);
       i++;
       continue;

@@ -953,11 +953,13 @@ Trong thời đại số, bảo tồn và số hóa các di sản nghệ thuật
 - Ảnh được phân rã thành lưới chữ nhật $3 \text{ hàng} \times 5 \text{ cột}$ gồm đúng $n = 15$ mảnh ghép (mỗi mảnh có kích thước $120 \times 120$ pixels).
 - Các vị trí ô trong bức tranh được đánh chỉ số cố định từ $0$ đến $14$ theo thứ tự đọc tự nhiên (từ trái sang phải, từ trên xuống dưới):
 
-$$\begin{bmatrix}
+$$
+\begin{bmatrix}
 0 & 1 & 2 & 3 & 4 \\
 5 & 6 & 7 & 8 & 9 \\
 10 & 11 & 12 & 13 & 14
-\end{bmatrix}$$
+\end{bmatrix}
+$$
 
 ---
 
